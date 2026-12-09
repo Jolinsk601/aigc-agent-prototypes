@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>礼物生产 Agent 原型</title>
+<style>
+  :root { --bg:#f5f5f7; --card:#fff; --line:#e4e4ea; --text:#1d1d22; --sub:#6b6b78; --pri:#5b4bff; --ok:#14a05a; --bad:#d6453d; --wait:#e08a00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.55 -apple-system,"PingFang SC","Helvetica Neue",sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; gap:24px; padding:12px 24px; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  header h1 { font-size:16px; margin:0; }
+  nav button { border:0; background:none; font-size:14px; padding:6px 10px; border-radius:6px; cursor:pointer; color:var(--sub); }
+  nav button.on { background:#eeeaff; color:var(--pri); font-weight:600; }
+  .wrap { display:grid; grid-template-columns:320px 1fr; gap:20px; padding:20px 24px; max-width:1500px; margin:0 auto; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  textarea, input[type=text], input[type=datetime-local] { width:100%; border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; }
+  textarea { resize:vertical; min-height:72px; }
+  button.btn { border:0; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; background:var(--pri); color:#fff; }
+  button.btn.ghost { background:#fff; color:var(--text); border:1px solid var(--line); }
+  button.btn.red { background:var(--bad); }
+  button.btn:disabled { opacity:.5; cursor:default; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+  .chip { font-size:12px; background:#f0f0f4; border-radius:12px; padding:3px 9px; cursor:pointer; color:var(--sub); }
+  .tasks { margin-top:16px; display:flex; flex-direction:column; gap:6px; }
+  .task { padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  .task.on { border-color:var(--pri); box-shadow:0 0 0 2px #e4e0ff; }
+  .task .r { font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .meta { font-size:12px; color:var(--sub); }
+  .badge { display:inline-block; font-size:12px; padding:1px 8px; border-radius:10px; background:#eee; color:var(--sub); }
+  .badge.running { background:#e9e6ff; color:var(--pri); }
+  .badge.waiting { background:#fff1db; color:var(--wait); }
+  .badge.scheduled { background:#e2f3ff; color:#1574c4; }
+  .badge.done { background:#dff5e9; color:var(--ok); }
+  .badge.failed, .badge.interrupted { background:#fde5e3; color:var(--bad); }
+  h2 { font-size:18px; margin:0 0 4px; }
+  h3 { font-size:14px; margin:18px 0 8px; }
+  .act { border:2px solid var(--wait); background:#fffaf0; border-radius:12px; padding:14px 16px; margin-top:14px; }
+  .act .t { font-weight:600; margin-bottom:8px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:12px; }
+  .v { border:1px solid var(--line); border-radius:12px; overflow:hidden; background:#fff; display:flex; flex-direction:column; }
+  .v.picked { border:2px solid var(--pri); }
+  .img { aspect-ratio:1; background:repeating-conic-gradient(#e9e9ee 0 25%, #fff 0 50%) 0 0/20px 20px; display:flex; align-items:center; justify-content:center; position:relative; }
+  .img img { width:100%; height:100%; object-fit:contain; }
+  .img .spin { color:var(--sub); font-size:13px; }
+  .pass { position:absolute; top:8px; left:8px; font-size:12px; padding:2px 8px; border-radius:10px; color:#fff; }
+  .pass.y { background:var(--ok); } .pass.n { background:var(--bad); }
+  .v .b { padding:10px 12px; display:flex; flex-direction:column; gap:4px; flex:1; }
+  .v .n { font-weight:600; }
+  .defects { margin:2px 0 0; padding-left:16px; font-size:12px; color:var(--bad); }
+  .tl { list-style:none; margin:0; padding:0; }
+  .tl li { display:grid; grid-template-columns:20px 1fr; gap:8px; padding:8px 0; border-bottom:1px dashed var(--line); }
+  .dot { width:10px; height:10px; border-radius:50%; margin-top:6px; background:#bbb; }
+  .dot.done { background:var(--ok); } .dot.running { background:var(--pri); animation:p 1s infinite; } .dot.waiting { background:var(--wait); } .dot.failed { background:var(--bad); }
+  .dot.human { background:#333; }
+  @keyframes p { 50% { opacity:.3; } }
+  .tl .tt { font-weight:500; }
+  .tl .kind { font-size:11px; color:var(--sub); margin-left:6px; }
+  details summary { cursor:pointer; color:var(--sub); font-size:12px; }
+  .kv { font-size:12px; color:#333; margin:4px 0 0; }
+  .kv div { margin:2px 0; } .kv b { color:var(--sub); font-weight:500; }
+  table { border-collapse:collapse; width:100%; background:#fff; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); font-size:13px; vertical-align:middle; }
+  th { color:var(--sub); font-weight:500; }
+  .thumb { width:56px; height:56px; background:repeating-conic-gradient(#e9e9ee 0 25%, #fff 0 50%) 0 0/12px 12px; border-radius:8px; }
+  .thumb img { width:100%; height:100%; object-fit:contain; }
+  .metrics { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+  .metric { background:#f3f1ff; border-radius:10px; padding:8px 12px; }
+  .metric .k { font-size:12px; color:var(--sub); } .metric .val { font-size:16px; font-weight:600; }
+  .err { color:var(--bad); font-size:13px; margin-top:6px; }
+  .empty { color:var(--sub); text-align:center; padding:60px 0; }
+  .hint { font-size:12px; color:var(--sub); }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎁 礼物生产 Agent · 原型</h1>
+  <nav>
+    <button data-tab="tasks" class="on">生产任务</button>
+    <button data-tab="gifts">礼物库</button>
+    <button data-tab="models">模型与规格</button>
+  </nav>
+  <span class="hint" style="margin-left:auto">人工只保留三个节点：选稿 · 复审 · 确认上架时间</span>
+</header>
+
+<div id="tab-tasks" class="wrap">
+  <div>
+    <div class="card">
+      <div style="font-weight:600;margin-bottom:6px">一句话提需</div>
+      <textarea id="req" placeholder="例：520 告白礼物，价值 520 钻，要有玫瑰和小熊，5 月 20 日晚上上"></textarea>
+      <div class="chips" id="examples"></div>
+      <button class="btn" id="submit" style="width:100%">交给 Agent</button>
+      <div class="err" id="submitErr"></div>
+    </div>
+    <div class="tasks" id="taskList"></div>
+  </div>
+  <div id="detail" class="card"><div class="empty">左边提一个需求，或选一个任务</div></div>
+</div>
+
+<div id="tab-gifts" class="wrap" style="display:none;grid-template-columns:1fr"><div class="card" id="gifts"></div></div>
+<div id="tab-models" class="wrap" style="display:none;grid-template-columns:1fr"><div class="card" id="models"></div></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const STATUS = {running:"执行中", waiting:"等人处理", scheduled:"已排期", done:"已上架", failed:"失败", interrupted:"已中断"};
+const WAIT = {pick:"等选稿", review:"等复审", schedule:"等确认上架时间", budget:"等预算确认"};
+const EXAMPLES = ["520 告白礼物，价值 520 钻，要有玫瑰和小熊", "春节礼物，88 钻，招财小金龙抱红包", "1314 钻的豪华城堡，粉紫色，七夕当天晚上 8 点上", "9.9 钻的小奶茶，夏日清爽感"];
+let current = null, lastSig = "", tab = "tasks";
+
+async function api(path, body) {
+  const r = await fetch(path, body ? {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(body)} : {});
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
+  return d;
+}
+
+$("#examples").innerHTML = EXAMPLES.map(e => `<span class="chip">${esc(e)}</span>`).join("");
+$("#examples").onclick = e => { if (e.target.classList.contains("chip")) $("#req").value = e.target.textContent; };
+$("#submit").onclick = async () => {
+  $("#submitErr").textContent = "";
+  try { const d = await api("/api/tasks", {request:$("#req").value}); $("#req").value = ""; current = d.id; lastSig = ""; await refresh(); }
+  catch (e) { $("#submitErr").textContent = e.message; }
+};
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+  ["tasks","gifts","models"].forEach(t => $("#tab-" + t).style.display = t === tab ? "grid" : "none");
+  refresh();
+});
+
+function kv(detail) {
+  if (detail == null || detail === "") return "";
+  if (typeof detail === "string") return `<div class="kv">${esc(detail)}</div>`;
+  if (Array.isArray(detail)) return `<div class="kv">${detail.map(x => `<div>· ${esc(x)}</div>`).join("")}</div>`;
+  return `<div class="kv">${Object.entries(detail).map(([k, v]) =>
+    `<div><b>${esc(k)}：</b>${Array.isArray(v) ? v.map(x => `<div style="margin-left:12px">· ${esc(x)}</div>`).join("") : esc(v)}</div>`).join("")}</div>`;
+}
+
+function variantCard(t, v) {
+  const picking = t.waiting_for === "pick";
+  let img;
+  if (v.spec) img = `<img src="/files/${esc(v.spec)}?${esc(t.updated_at)}">`;
+  else img = `<span class="spin">${v.status === "generating" ? "生成中…（约 40–60 秒）" : v.status === "pending" ? "排队中" : "生成失败"}</span>`;
+  const qc = v.qc || {};
+  const badge = v.pass === true ? `<span class="pass y">自检通过 ${qc.score ?? ""}</span>` : v.pass === false ? `<span class="pass n">未通过 ${qc.score ?? ""}</span>` : (v.status === "failed" ? `<span class="pass n">失败</span>` : "");
+  const tries = (v.attempts || []).map(a => a.ok ? `${a.model}（${a.secs}s）` : `${a.model} ✗`).join(" → ");
+  const hist = (v.history || []).map((h, i) => `<div style="display:flex;gap:8px;align-items:center;margin-top:4px">
+      ${h.spec ? `<div class="thumb"><img src="/files/${esc(h.spec)}"></div>` : ""}
+      <div class="meta">第 ${i + 1} 次：${esc(h.qc?.summary || "生成失败")}</div></div>`).join("");
+  return `<div class="v ${t.picked === v.vid ? "picked" : ""}">
+    <div class="img">${img}${badge}</div>
+    <div class="b">
+      <div class="n">${esc(v.name)}${v.auto_regen ? ' <span class="badge">已自动重出</span>' : ""}</div>
+      <div class="meta">${esc(v.idea)}</div>
+      <div class="meta">模型：${esc(v.model_used || v.model_planned)}${tries ? "｜" + esc(tries) : ""}</div>
+      ${qc.summary ? `<div class="meta">质检：${esc(qc.summary)}</div>` : ""}
+      ${(qc.defects || []).length ? `<ul class="defects">${qc.defects.map(d => `<li>${esc(d.type)}：${esc(d.detail)}</li>`).join("")}</ul>` : ""}
+      ${hist ? `<details><summary>自动重出前的版本</summary>${hist}</details>` : ""}
+      <details><summary>出图提示词</summary><div class="meta">${esc(v.prompt)}</div></details>
+      <div style="flex:1"></div>
+      ${picking && v.spec && v.model_used !== "placeholder" ? `<button class="btn ${v.pass ? "" : "ghost"}" onclick="doPick(${v.vid})">选这一版</button>` : ""}
+    </div></div>`;
+}
+
+function actionPanel(t) {
+  const w = t.waiting_for;
+  if (t.status === "interrupted") return `<div class="act"><div class="t">任务被中断</div><button class="btn" onclick="act('resume',{})">继续</button><div class="err" id="actErr"></div></div>`;
+  if (!w) return "";
+  if (w === "pick") return `<div class="act"><div class="t">① 选稿：从下面选一版；都不满意就写意见，Agent 会重新规划一轮</div>
+      <div class="row"><input type="text" id="fb" placeholder="例：小熊再胖一点，整体更粉，玫瑰不要挡脸"><button class="btn ghost" onclick="doRedo()">都不满意，重出一轮</button></div><div class="err" id="actErr"></div></div>`;
+  if (w === "review") return `<div class="act"><div class="t">② 设计复审：礼物已在测试环境创建（${esc(t.gift_id)}）</div>
+      <div class="row"><input type="text" id="cm" placeholder="复审意见（驳回时必填）"><button class="btn" onclick="doReview(true)">复审通过</button><button class="btn red" onclick="doReview(false)">驳回</button></div><div class="err" id="actErr"></div></div>`;
+  if (w === "schedule") {
+    const s = (t.schedule.suggested || "").replace(" ", "T");
+    return `<div class="act"><div class="t">③ 确认上架时间：Agent 建议 ${esc(t.schedule.suggested)}（${esc(t.plan?.launch_reason || "")}）</div>
+      <div class="row"><input type="datetime-local" id="when" value="${esc(s)}" style="width:auto"><button class="btn" onclick="doSchedule()">确认并定时上架</button>
+      <button class="btn ghost" onclick="doSchedule(2)">演示：2 分钟后上架</button></div><div class="err" id="actErr"></div></div>`;
+  }
+  if (w === "budget") return `<div class="act"><div class="t">预估成本 ${t.cost.estimate_round} 元，超出单轮预算</div>
+      <div class="row"><button class="btn" onclick="act('budget',{approve:true})">确认继续</button><button class="btn ghost" onclick="act('budget',{approve:false})">取消</button></div><div class="err" id="actErr"></div></div>`;
+  return "";
+}
+
+function renderDetail(t) {
+  const keep = {};
+  ["fb", "cm", "when"].forEach(id => { const el = document.getElementById(id); if (el && el.value && document.activeElement === el) keep[id] = el.value; else if (el && el.dataset.dirty) keep[id] = el.value; });
+  const cur = t.variants.filter(v => v.round === t.round);
+  const old = t.variants.filter(v => v.round !== t.round);
+  const metrics = t.metrics ? `<div class="metrics">${Object.entries(t.metrics).map(([k, v]) => `<div class="metric"><div class="k">${esc(k)}</div><div class="val">${esc(v)}</div></div>`).join("")}</div>` : "";
+  $("#detail").innerHTML = `
+    <div class="row" style="justify-content:space-between">
+      <div><h2>${esc(t.gift_name || "规划中…")}</h2><div class="meta">${esc(t.request)}</div></div>
+      <div style="text-align:right"><span class="badge ${t.status}">${STATUS[t.status] || t.status}${t.waiting_for ? "：" + WAIT[t.waiting_for] : ""}</span>
+      <div class="meta" style="margin-top:4px">第 ${t.round} 轮｜生成花费 ${t.cost.spent.toFixed(2)} 元｜人工介入 ${t.human_actions.length} 次${t.schedule.time ? "｜上架 " + esc(t.schedule.time) : ""}</div></div>
+    </div>
+    ${metrics}
+    ${actionPanel(t)}
+    <h3>本轮方案</h3>
+    ${cur.length ? `<div class="grid">${cur.map(v => variantCard(t, v)).join("")}</div>` : `<div class="meta">Agent 正在规划，约 20–60 秒…</div>`}
+    ${old.length ? `<details style="margin-top:10px"><summary>前几轮的方案（${old.length} 版）</summary><div class="grid" style="margin-top:8px">${old.map(v => variantCard(t, v)).join("")}</div></details>` : ""}
+    <h3>执行过程</h3>
+    <ul class="tl">${t.events.slice().reverse().map(e => `<li><span class="dot ${e.kind === "human" ? "human" : e.status}"></span>
+      <div><span class="tt">${esc(e.title)}</span><span class="kind">${{step:"Agent", ask:"等人", human:"人工", info:"Agent", error:"错误"}[e.kind] || ""} · ${esc(e.ts.slice(11))}${e.end_ts ? " → " + esc(e.end_ts.slice(11)) : ""}</span>${kv(e.detail)}</div></li>`).join("")}</ul>`;
+  Object.entries(keep).forEach(([id, val]) => { const el = document.getElementById(id); if (el) { el.value = val; el.dataset.dirty = 1; } });
+  ["fb", "cm", "when"].forEach(id => { const el = document.getElementById(id); if (el) el.oninput = () => el.dataset.dirty = 1; });
+}
+
+async function act(action, body) {
+  try { await api(`/api/tasks/${current}/${action}`, body); lastSig = ""; await refresh(); }
+  catch (e) { const el = $("#actErr"); if (el) el.textContent = e.message; else alert(e.message); }
+}
+window.doPick = vid => act("pick", {vid});
+window.doRedo = () => act("redo", {feedback: $("#fb").value});
+window.doReview = ok => act("review", {approve: ok, comment: $("#cm").value});
+window.doSchedule = mins => {
+  let v = $("#when").value;
+  if (mins) { const d = new Date(Date.now() + mins * 60000 + 30000); const p = n => String(n).padStart(2, "0"); v = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; }
+  act("schedule", {time: v});
+};
+window.act = act;
+
+async function refresh() {
+  try {
+    if (tab === "tasks") {
+      const list = await api("/api/tasks");
+      $("#taskList").innerHTML = list.map(x => `<div class="task ${x.id === current ? "on" : ""}" data-id="${esc(x.id)}">
+        <div class="r">${esc(x.gift_name || x.request)}</div>
+        <div class="meta"><span class="badge ${x.status}">${STATUS[x.status] || x.status}${x.waiting_for ? "：" + WAIT[x.waiting_for] : ""}</span> ${esc(x.created_at.slice(5, 16))}</div></div>`).join("");
+      document.querySelectorAll(".task").forEach(el => el.onclick = () => { current = el.dataset.id; lastSig = ""; refresh(); });
+      if (!current && list.length) current = list[0].id;
+      if (current) {
+        const t = await api("/api/tasks/" + current);
+        const sig = t.updated_at + t.events.length;
+        if (sig !== lastSig) { lastSig = sig; renderDetail(t); }
+      }
+    } else if (tab === "gifts") {
+      const g = await api("/api/gifts");
+      $("#gifts").innerHTML = g.length ? `<table><tr><th>素材</th><th>礼物 ID</th><th>名称</th><th>价值</th><th>环境</th><th>状态</th><th>创建</th><th>上架</th></tr>
+        ${g.slice().reverse().map(x => `<tr><td><div class="thumb"><img src="/files/${esc(x.image)}"></div></td><td>${esc(x.gift_id)}</td><td>${esc(x.name)}</td>
+        <td>${x.value_diamonds ?? "—"} 钻</td><td>${esc(x.env)}</td><td>${esc(x.status)}</td><td>${esc(x.created_at)}</td><td>${esc(x.listed_at || "—")}</td></tr>`).join("")}</table>
+        <p class="hint">这是模拟的礼物库，数据在 data/gifts.json，没有连接真实的直播后台。</p>` : `<div class="empty">还没有礼物。选稿后 Agent 会在这里创建。</div>`;
+    } else {
+      const c = await api("/api/config");
+      $("#models").innerHTML = `<h3 style="margin-top:0">出图模型（Agent 在可用的里面挑）</h3>
+        <table><tr><th>模型</th><th>状态</th><th>单张价格</th><th>擅长</th></tr>${c.models.map(m => `<tr><td>${esc(m.label)}<div class="meta">${esc(m.id)}</div></td>
+        <td>${m.enabled ? (m.fallback_only ? "兜底" : "✓ 可用") : "— 未配置"}</td><td>${m.price_yuan} 元</td><td>${esc(m.strength)}</td></tr>`).join("")}</table>
+        <p class="hint">接真实模型：在环境变量里设置 ARK_API_KEY（即梦 Seedream）或 OPENAI_API_KEY 后重启服务，Agent 会自动把它们加入候选。价格是示例值，在 config.json 改。</p>
+        <h3>输出规格</h3><div class="kv">${Object.entries(c.spec).map(([k, v]) => `<div><b>${esc(k)}：</b>${esc(v)}</div>`).join("")}</div>
+        <h3>管控</h3><div class="kv"><div><b>每轮出图：</b>${c.variants} 版</div><div><b>单轮预算：</b>${c.budget} 元（超出要人工确认）</div></div>`;
+    }
+  } catch (e) { console.error(e); }
+}
+refresh();
+setInterval(refresh, 1500);
+</script>
+</body>
+</html>

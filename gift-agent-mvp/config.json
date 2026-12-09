@@ -1,0 +1,80 @@
+{
+  "port": 8790,
+  "llm": {
+    "base_url": "https://api.deepseek.com",
+    "model": "deepseek-flash",
+    "vision_model": "deepseek-flash",
+    "key_env": "DEEPSEEK_API_KEY",
+    "effort": "low"
+  },
+  "variants": 4,
+  "budget_per_round_yuan": 2.0,
+  "max_auto_regen_rounds": 1,
+  "max_rounds": 6,
+  "qc_pass_score": 6,
+  "spec": {
+    "name": "静态礼物图",
+    "width": 512,
+    "height": 512,
+    "margin": 24,
+    "format": "PNG，透明背景",
+    "max_kb": 500,
+    "gift_name_max_chars": 8
+  },
+  "models": [
+    {
+      "id": "llm-svg",
+      "label": "DeepSeek 矢量绘制",
+      "provider": "llm_svg",
+      "price_yuan": 0.05,
+      "price_note": "按本机 DeepSeek 调用量估算的示例值",
+      "strength": "扁平/卡通/图标风，透明背景天然干净，可并行；不擅长写实、复杂光效",
+      "enabled": true
+    },
+    {
+      "id": "seedream",
+      "label": "即梦 Seedream（火山方舟）",
+      "provider": "openai_images",
+      "base_url": "https://ark.cn-beijing.volces.com/api/v3",
+      "model": "doubao-seedream-4-0-250828",
+      "key_env": "ARK_API_KEY",
+      "size": "1024x1024",
+      "price_yuan": 0.2,
+      "price_note": "示例值，按实际合同价修改",
+      "strength": "写实、质感、光效强；需要纯绿底再抠图",
+      "enabled": "auto"
+    },
+    {
+      "id": "gpt-image",
+      "label": "OpenAI GPT Image",
+      "provider": "openai_images",
+      "base_url": "https://api.openai.com/v1",
+      "model": "gpt-image-1",
+      "key_env": "OPENAI_API_KEY",
+      "size": "1024x1024",
+      "price_yuan": 0.3,
+      "price_note": "示例值，按实际价格修改",
+      "strength": "指令遵循好，元素组合准确；需要纯绿底再抠图",
+      "enabled": "auto"
+    },
+    {
+      "id": "pollinations",
+      "label": "Pollinations 免费演示",
+      "provider": "pollinations",
+      "model": "sana",
+      "price_yuan": 0,
+      "price_note": "免费，但每 45 秒只能出 1 张、带服务方水印",
+      "strength": "仅作兜底，速度慢、质量一般",
+      "enabled": false
+    },
+    {
+      "id": "placeholder",
+      "label": "占位图（兜底）",
+      "provider": "placeholder",
+      "price_yuan": 0,
+      "strength": "所有模型都失败时出占位图，不算可用稿",
+      "enabled": true,
+      "fallback_only": true
+    }
+  ]
+}

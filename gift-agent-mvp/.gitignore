@@ -1,0 +1,8 @@
+# 运行数据（任务记录、生成的图片、日志）
+data/
+# 本机私有设置（密钥路径等）
+config.local.json
+.env
+__pycache__/
+*.pyc
+.DS_Store
