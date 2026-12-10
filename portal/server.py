@@ -47,6 +47,24 @@ def fetch_json(url, timeout=8):
         return json.loads(resp.read().decode("utf-8"))
 
 
+def post_json(url, payload, timeout=30):
+    data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    req = urllib.request.Request(
+        url, data=data,
+        headers={"content-type": "application/json; charset=utf-8", "accept": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raw = exc.read().decode("utf-8", "replace")
+        try:
+            msg = json.loads(raw).get("error") or raw
+        except Exception:
+            msg = raw or str(exc.reason)
+        raise ValueError(msg or "生成服务拒绝了这次提需")
+
+
 def clean(value):
     if value is None:
         return None
@@ -238,6 +256,9 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, {
                 "title": "AIGC 营销中台",
                 "simulated": True,
+                "agent": PUBLIC_GIFT_AGENT_URL,
+                "giftops": PUBLIC_GIFTOPS_URL,
+                "adloop": PUBLIC_ADLOOP_URL,
                 "frames": {
                     "gen": PUBLIC_GIFT_AGENT_URL + "/?embed=1",
                     "gift": PUBLIC_GIFTOPS_URL + "/?embed=1",
@@ -255,6 +276,32 @@ class H(BaseHTTPRequestHandler):
         if path == "/api/inbox":
             return self._send(200, inbox())
         self._send(404, {"error": "没有这个页面"})
+
+    def do_POST(self):
+        path = self.path.split("?", 1)[0]
+        n = int(self.headers.get("content-length") or 0)
+        if n > 8000:
+            return self._send(400, {"error": "请求太大"})
+        try:
+            body = json.loads(self.rfile.read(n) or b"{}")
+        except Exception:
+            return self._send(400, {"error": "请求不是 JSON"})
+        if path != "/api/studio/task":
+            return self._send(404, {"error": "没有这个页面"})
+        request = (body.get("request") or "").strip()
+        if not request:
+            return self._send(400, {"error": "需求不能为空"})
+        if len(request) > 2000:
+            return self._send(400, {"error": "需求太长"})
+        try:
+            out = post_json(GIFT_AGENT_URL + "/api/tasks", {"request": request})
+        except ValueError as exc:
+            return self._send(400, {"error": str(exc)})
+        except Exception:
+            return self._send(502, {"error": "生成服务没连上"})
+        if not isinstance(out, dict) or not out.get("id"):
+            return self._send(502, {"error": "生成服务没有返回任务"})
+        return self._send(200, {"id": out.get("id")})
 
 
 def main():

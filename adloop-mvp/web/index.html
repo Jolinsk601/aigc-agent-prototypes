@@ -2,7 +2,14 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<script>if(/[?&]embed=1(?:&|$)/.test(location.search))document.documentElement.classList.add("embed")</script>
+<script>
+(function(){
+  var q=new URLSearchParams(location.search);
+  var root=document.documentElement;
+  if(q.get("embed")==="1") root.classList.add("embed");
+  if(q.get("canvas")==="1") root.classList.add("canvas");
+})();
+</script>
 <title>投放归因与 AI 策略中心 · 原型</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -54,6 +61,19 @@ textarea{width:100%}
 .prog{height:8px;background:#eef1f6;border-radius:4px;overflow:hidden;margin:8px 0}.prog i{display:block;height:100%;background:var(--pri);transition:.4s}
 .thumb{width:44px;height:44px;object-fit:cover;border-radius:4px;background:#20222b}
 html.embed header{display:none}
+html.embed nav{background:#fff;border-bottom:1px solid var(--line);padding:0 16px}
+html.embed nav button{color:var(--mute);padding:8px 12px}
+html.embed nav button.on{color:var(--pri);border-color:var(--pri)}
+html.canvas nav,html.canvas header{display:none}
+html.canvas main{padding:12px 16px;max-width:none}
+html.canvas #w_res{display:none}
+html.canvas .gal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+html.canvas .gal figure{width:auto;max-width:none}
+html.canvas .proc{margin-top:16px;border:1px dashed var(--line);border-radius:10px;background:#fff}
+html.canvas .proc>summary{cursor:pointer;padding:10px 14px;list-style:none}
+html.canvas .proc>summary::-webkit-details-marker{display:none}
+html.canvas .proc>div{padding:0 14px 14px}
+@media(max-width:640px){html.canvas .gal{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -63,6 +83,9 @@ html.embed header{display:none}
 <div class="toast" id="toast"></div>
 <script>
 const TABS=[["import","① 数据导入"],["dash","② 归因看板"],["sug","③ AI 策略中心"],["ws","④ 裂变工坊"],["assets","资产库"],["kpi","验收指标"]];
+const QS=new URLSearchParams(location.search);
+const CANVAS=QS.get("canvas")==="1";
+const JOB=QS.get("job")||"";
 let META=null, TAB="import", WS_PREFILL=null;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -78,7 +101,7 @@ const tagLabel=d=>META.taxonomy[d].label;
 
 async function render(){
   const m=$("#main");m.innerHTML='<div class="mute">加载中…</div>';
-  try{await ({import:rImport,dash:rDash,sug:rSug,ws:rWs,assets:rAssets,kpi:rKpi})[TAB](m)}catch(e){m.innerHTML=`<div class="card"><b class="down">出错了：</b>${esc(e.message)}</div>`}
+  try{await ({import:rImport,dash:rDash,sug:rSug,ws:rWs,assets:rAssets,kpi:rKpi,job:rJob})[TAB](m)}catch(e){m.innerHTML=`<div class="card"><b class="down">出错了：</b>${esc(e.message)}</div>`}
 }
 
 /* ---------- 数据导入 ---------- */
@@ -180,7 +203,7 @@ const TYPEC={"衰退换血":"bad","高潜组合":"ok","淘汰预警":"bad","四�
 function sugCard(s){
   const p=s.prefill;
   const pre=p?`<div class="flow">回填：${p.channel} · ${META.markets[p.market]} · ${META.dims.map(d=>`<span class="pill ${p.changed.includes(d)&&p.keep.length?"warn":""}">${tagLabel(d)}：${esc(p.tags[d])}</span>`).join("")}${p.parent_asset_id?` · 父素材 ${p.parent_asset_id}`:""}</div>`:"";
-  const act=s.status=="待处理"?(s.actionable?`<button class="btn sm" onclick="adopt('${s.suggestion_id}')">一键生成变体</button>`:'<span class="mute">只提示，停投请在广告后台人工操作</span>')+
+  const act=s.status=="待处理"?(s.actionable?`<button class="btn sm" onclick="adopt('${s.suggestion_id}')">一键裂变</button>`:'<span class="mute">只提示，停投请在广告后台人工操作</span>')+
     ` <select id="ig${s.suggestion_id}"><option value="">忽略原因…</option><option>数据不可信</option><option>业务已知</option><option>时机不对</option><option>其他</option></select> <button class="btn sm gray" onclick="ignore('${s.suggestion_id}')">忽略</button>`
     :s.status=="已采纳"?`<button class="btn sm" onclick="adopt('${s.suggestion_id}')">去裂变工坊</button>`:s.status=="已生成"?'<span class="pill ok">已生成变体</span>':`<span class="mute">已忽略：${esc(s.ignore_reason)}</span>`;
   return `<div class="sug"><div class="hd"><span class="pill ${TYPEC[s.type]||""}">${s.type}</span><b>${esc(s.title)}</b><span class="mute">${s.suggestion_id} · 数据截至 ${s.as_of}</span></div>
@@ -189,7 +212,16 @@ function sugCard(s){
    <details><summary class="mute">证据（规则引擎原始结果）· 文案由 ${esc(s.writer)}</summary><pre>${esc(JSON.stringify(s.facts,null,2))}</pre>${s.prompt?`<div class="mute">出图提示词</div><pre>${esc(s.prompt)}</pre>`:""}</details></div>`;
 }
 async function scan(){const b=$("#scanb");b.disabled=true;b.textContent="扫描中…（大模型写卡约 10 秒）";try{const r=await api("/api/scan",{});toast(r.error||`规则命中 ${r.rules_hit} 条，新增 ${r.new_cards} 张卡（${r.secs}s）`)}catch(e){toast(e.message)}SUGF="待处理";render()}
-async function adopt(id){const s=await api(`/api/suggestions/${id}/adopt`,{});WS_PREFILL=s;go("ws")}
+async function adopt(id){
+  const s=await api(`/api/suggestions/${id}/adopt`,{});
+  WS_PREFILL=s;
+  if(document.documentElement.classList.contains("embed")&&window.parent!==window){
+    window.parent.postMessage({type:"studio-open",kind:"mkt",suggestionId:s.suggestion_id,title:s.title||"",prompt:s.prompt||"",prefill:s},"*");
+    toast("已回到生成工作台。参数已填好，点批量生成才会出图。");
+    return;
+  }
+  go("ws");
+}
 async function ignore(id){const r=$("#ig"+id).value;if(!r)return toast("请先选忽略原因");await api(`/api/suggestions/${id}/ignore`,{reason:r});toast("已忽略");render()}
 
 /* ---------- 裂变工坊 ---------- */
@@ -200,7 +232,7 @@ async function rWs(m){
   const defCopies={"特权免费领":["新人进房领座驾","今晚特权送给你"],"进房看才艺":["进房看才艺高光","主播正在台上"],"上麦交友":["同城心动连麦","今晚来房间聊聊"],"冲榜助力":["PK 冲榜助力","帮主播冲上榜"]};
   const copies=(defCopies[tags.copy_type]||["文案 A","文案 B"]);
   m.innerHTML=`<div class="card"><h2>营销素材裂变工坊 ${s?`<span class="pill pri">来自建议卡 ${s.suggestion_id}</span>`:'<span class="pill">手动新建</span>'}</h2>
-   ${s?`<div class="mute">${esc(s.title)}。橙色框是建议改动的维度，其余保持父素材不变；可以微调。</div>`:'<div class="mute">也可以从“AI 策略中心”点“一键生成变体”带参数进来。</div>'}
+   ${s?`<div class="mute">${esc(s.title)}。橙色框是建议改动的维度，其余保持父素材不变；可以微调。</div>`:'<div class="mute">也可以从“AI 策略中心”点“一键裂变”带参数进来。点下面的批量生成才会出图。</div>'}
    <div class="flex" style="margin:10px 0"><b>渠道</b><select id="w_ch" onchange="wsRatios()">${opt(META.channels,p&&p.channel)}</select>
     <b>业务场景</b><select id="w_mk">${Object.entries(META.markets).map(([k,v])=>`<option value="${k}" ${p&&p.market==k?"selected":""}>${v}</option>`).join("")}</select>
     <b>底图数</b><select id="w_n" onchange="wsCount()">${[1,2,3,4].map(n=>`<option ${n==((p&&p.variants)||3)?"selected":""}>${n}</option>`).join("")}</select>
@@ -257,6 +289,25 @@ function wsRatios(){const ch=$("#w_ch").value;const allow=(META.channel_ratios&&
 function wsCount(){const f=wsForm();const per=f.ratios.length*f.copies.length;const n=per*f.variants;
   const el=$("#w_cnt");if(!el)return;
   el.innerHTML=`将产出 <b>${f.variants}</b> 张底图 × (${f.ratios.length} 比例 × ${f.copies.length} 文案 = ${per}) = <b>${n}</b> 张中文成图。调用出图模型 ${f.variants*2} 次（每张底图画背景和主体两层），排版不调用模型`+(per>24?' <span class="down">超过单底图 24 张上限</span>':"")}
+async function rJob(m){
+  const j=await api("/api/jobs/"+encodeURIComponent(JOB));
+  const cards=[];
+  (j.gallery||[]).forEach(b=>(b.items||[]).forEach(i=>cards.push(i)));
+  const top=cards.slice(0,4);
+  const spent=(j.gallery||[]).reduce((s,b)=>s+(Number(b.cost_yuan)||0),0);
+  const log=(j.log||[]).map(x=>`<div class="mute">${esc((x&&x.t)||"")} ${esc((x&&x.text)||"")}</div>`).join("");
+  m.innerHTML=`<div>
+    <div class="flex" style="justify-content:space-between"><h2 style="margin:0">${esc(j.job_id||JOB)}</h2><span class="pill pri">${esc(j.status||"")}</span></div>
+    <div class="mute" style="margin:6px 0 10px">裂变结果 · 生成花费 ${spent?spent.toFixed(2):"0.00"} 元${j.suggestion_id?" · 来自建议卡 "+esc(j.suggestion_id):""}</div>
+    <h3>本轮方案</h3>
+    <div class="gal">${top.length?top.map(i=>`<figure>
+      ${i.url?`<img alt="" src="${esc(i.url)}">`:`<div class="mute" style="height:150px;display:flex;align-items:center;justify-content:center">无图</div>`}
+      <figcaption><b>${esc(i.aspect_ratio||"")}</b> · ${esc((i.headline||i.copy_text||"").split("：")[0])}<br><span class="pill ${ST[i.status]||""}">${esc(i.status||"")}</span></figcaption>
+    </figure>`).join(""):`<div class="mute">还没有成图</div>`}</div>
+    <details class="proc"><summary>▸ 展开 Agent 执行过程与质检详情</summary>
+      <div>${log}${(j.gallery||[]).map(galBase).join("")||`<div class="mute">没有更多记录</div>`}</div>
+    </details></div>`;
+}
 async function wsSubmit(){const f=wsForm();if(f.ratios.length*f.copies.length>24)return toast("单张底图最多 24 张成图，请减少比例或文案");
   try{const r=await api("/api/workshop",f);WS_PREFILL=null;toast(`已建 ${r.count} 条素材记录，开始出图（${r.bases} 张底图，约 1 分钟）`);render()}catch(e){toast(e.message)}}
 
@@ -294,7 +345,28 @@ async function rKpi(m){
 async function sim7(){const r=await api("/api/simulate",{});toast(r.msg||`已模拟 ${r.simulated} 张素材 ${r.window[0]}~${r.window[1]} 的投放`);render()}
 
 async function refreshAsof(){try{const d=await api("/api/dashboard?days=7");$("#asof").textContent=d.as_of?"· 数据截至 "+d.as_of:""}catch(e){}}
-(async()=>{const h=location.hash.replace("#","");if(["import","dash","sug","ws","assets","kpi"].includes(h))TAB=h;META=await api("/api/meta");nav();render();refreshAsof()})();
+window.addEventListener("message", async e=>{
+  if(e.source!==window.parent||JOB) return;
+  const d=e.data;
+  if(!d||d.type!=="studio"||d.action!=="prefill") return;
+  if(d.prefill) WS_PREFILL=d.prefill;
+  const prompt=d.prompt||(d.prefill&&d.prefill.prompt)||"";
+  window.__studioPrompt=prompt;
+  if(!META) return;
+  TAB="ws";
+  await render();
+  if($("#w_p")&&prompt) $("#w_p").value=prompt;
+});
+(async()=>{
+  const h=location.hash.replace("#","");
+  if(["import","dash","sug","ws","assets","kpi"].includes(h)) TAB=h;
+  if(CANVAS) TAB=JOB?"job":"ws";
+  META=await api("/api/meta");
+  nav();
+  await render();
+  if($("#w_p")&&window.__studioPrompt) $("#w_p").value=window.__studioPrompt;
+  refreshAsof();
+})();
 </script>
 </body>
 </html>

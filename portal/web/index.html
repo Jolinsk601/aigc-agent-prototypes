@@ -8,34 +8,28 @@
 :root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--mute:#6b7383;--line:#e4e7ec;--pri:#3b5bdb;--ok:#2b8a3e;--bad:#c92a2a}
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;font:14px/1.55 -apple-system,"PingFang SC","Helvetica Neue",sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column}
-header{background:#151a2d;color:#fff;padding:12px 22px 0;display:flex;align-items:center;gap:18px}
-header h1{font-size:18px;margin:0;font-weight:600}
-header .sub{color:#aab3cf;font-size:12px;margin-top:2px}
-.y{flex:0 0 auto}
-nav{display:flex;gap:4px;background:#151a2d;padding:0 18px}
-nav button{background:none;border:0;color:#aab3cf;padding:10px 16px;font-size:14px;cursor:pointer;border-bottom:3px solid transparent}
+body{margin:0;font:14px/1.5 -apple-system,"PingFang SC","Helvetica Neue",sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column}
+header{background:#151a2d;color:#fff;height:46px;padding:0 16px;display:flex;align-items:center;gap:16px;flex:0 0 auto}
+header h1{font-size:15px;margin:0;font-weight:600;white-space:nowrap}
+nav{display:flex;gap:2px;min-width:0}
+nav button{background:none;border:0;color:#aab3cf;padding:12px 12px 10px;font-size:14px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
 nav button.on{color:#fff;border-color:#748ffc}
-.note{background:#fff8e8;color:#7a5b12;font-size:12px;padding:6px 22px;border-bottom:1px solid #f3e6c4}
+.cfg{margin-left:auto;background:#1e2744;color:#dbe4ff;border:1px solid #3d4d7a;border-radius:8px;padding:5px 10px;cursor:pointer;font:inherit;white-space:nowrap}
+.note{background:#fff8e8;color:#7a5b12;font-size:12px;padding:4px 16px;border-bottom:1px solid #f3e6c4;flex:0 0 auto}
 #view{flex:1;min-height:0;display:flex;flex-direction:column}
 .page{flex:1;min-height:0;display:flex;flex-direction:column}
-.inbox{padding:12px 22px 0;flex:0 0 auto}
-.inbox h2{font-size:14px;margin:0 0 8px}
-.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
-.card h3{margin:0 0 8px;font-size:13px}
-.work{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:6px;background:#fafbfc}
-.work b{font-weight:600}
 .meta{color:var(--mute);font-size:12px}
 .pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;background:#edf2ff;color:var(--pri);margin-right:4px}
 .pill.gift{background:#f8f0fc;color:#8e44ad}
 .pill.mkt{background:#e7f5ff;color:#1864ab}
 .pill.plain{background:#f1f3f5;color:#495057}
 .warn{color:var(--bad);font-size:12px;margin:0 0 8px}
-iframe{flex:1;width:100%;border:0;background:#fff;min-height:420px}
+iframe.frame{flex:1;width:100%;border:0;background:#fff;min-height:0}
 .lib{padding:16px 22px 28px;overflow:auto}
 .filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
-select{border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;background:#fff}
+select,textarea{border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;background:#fff}
+textarea{width:100%;resize:vertical;min-height:68px}
 table{border-collapse:collapse;width:100%;font-size:13px;background:#fff}
 th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
 th{color:var(--mute);font-weight:500;background:#fafbfc;position:sticky;top:0}
@@ -44,48 +38,68 @@ th{color:var(--mute);font-weight:500;background:#fafbfc;position:sticky;top:0}
 .ph.g{background:#8e44ad}.ph.m{background:#3b5bdb}
 .hide{display:none}
 button.link{background:none;border:0;color:var(--pri);cursor:pointer;padding:0;font:inherit}
-@media(max-width:800px){.cols{grid-template-columns:1fr}header{flex-wrap:wrap}.y{width:100%}}
+.studio{flex:1;min-height:0;display:grid;grid-template-columns:300px minmax(0,1fr)}
+.side{min-height:0;overflow:auto;background:#fff;border-right:1px solid var(--line);padding:12px 12px 20px;display:flex;flex-direction:column;gap:8px}
+.side h2{font-size:13px;margin:8px 0 0}
+.modes{display:flex;gap:6px}
+.modes button,.go{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 8px;cursor:pointer;font:inherit}
+.modes button{flex:1}
+.modes button.on,.go{background:var(--pri);color:#fff;border-color:var(--pri)}
+.go{width:100%}
+.go:disabled{opacity:.55;cursor:default}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:12px;background:#f0f0f4;border:0;border-radius:12px;padding:3px 9px;cursor:pointer;color:var(--mute);text-align:left}
+.queue{display:flex;flex-direction:column;gap:6px}
+.q{text-align:left;border:1px solid var(--line);background:#fafbfc;border-radius:8px;padding:8px;cursor:pointer}
+.q.on{border-color:var(--pri);box-shadow:0 0 0 2px #edf2ff;background:#fff}
+.qt{font-weight:600;margin-top:4px}
+.canvas{min-height:0;min-width:0;display:flex;background:var(--bg)}
+.err{color:var(--bad);font-size:12px;min-height:1em}
+.modal{position:fixed;inset:0;background:rgba(20,24,40,.45);display:flex;align-items:center;justify-content:center;z-index:20;padding:24px}
+.modal.hide{display:none}
+.sheet{background:#fff;border-radius:12px;width:min(960px,100%);height:min(720px,100%);display:flex;flex-direction:column;overflow:hidden}
+.sheet .bar{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.sheet iframe{flex:1;border:0;width:100%}
+.x{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer;font:inherit}
+@media(max-width:800px){
+  header{height:auto;flex-wrap:wrap;padding:8px 12px}
+  nav{order:3;width:100%;overflow:auto}
+  .studio{grid-template-columns:1fr}
+  .side{border-right:0;border-bottom:1px solid var(--line);max-height:46vh}
+}
 </style>
 </head>
 <body>
 <header>
-  <div>
-    <h1>AIGC 营销中台</h1>
-    <div class="sub">先统一提需、生成、审核，再分成礼物线和营销素材线</div>
-  </div>
-  <svg class="y" viewBox="0 0 470 62" width="430" height="58" role="img" aria-label="Y 字形：提需生成审核进入统一素材库，再分成礼物线和营销素材线，建议回到提需">
-    <rect x="1" y="18" width="126" height="26" rx="6" fill="#1e2744" stroke="#8ea2ff"/>
-    <text x="64" y="35" text-anchor="middle" fill="#fff" font-size="11" font-family="PingFang SC,sans-serif">提需 · 生成 · 审核</text>
-    <line x1="127" y1="31" x2="146" y2="31" stroke="#8ea2ff"/>
-    <rect x="146" y="18" width="92" height="26" rx="6" fill="#1e2744" stroke="#8ea2ff"/>
-    <text x="192" y="35" text-anchor="middle" fill="#fff" font-size="11" font-family="PingFang SC,sans-serif">统一素材库</text>
-    <path d="M238 31 H254 V14 H268" fill="none" stroke="#8ea2ff" stroke-width="1.4"/>
-    <path d="M254 31 V48 H268" fill="none" stroke="#8ea2ff" stroke-width="1.4"/>
-    <rect x="268" y="2" width="112" height="24" rx="6" fill="#1e2744" stroke="#e599f7"/>
-    <text x="324" y="18" text-anchor="middle" fill="#fff" font-size="11" font-family="PingFang SC,sans-serif">礼物线</text>
-    <rect x="268" y="36" width="112" height="24" rx="6" fill="#1e2744" stroke="#74c0fc"/>
-    <text x="324" y="52" text-anchor="middle" fill="#fff" font-size="11" font-family="PingFang SC,sans-serif">营销素材线</text>
-    <path d="M380 14 H392 V6 H64 V18" fill="none" stroke="#8ea2ff" stroke-dasharray="3 2"/>
-    <path d="M380 48 H404 V58 H64 V44" fill="none" stroke="#8ea2ff" stroke-dasharray="3 2"/>
-  </svg>
+  <h1>AIGC 营销中台</h1>
+  <nav>
+    <button type="button" data-page="gen">生成工作台</button>
+    <button type="button" data-page="lib">统一素材库</button>
+    <button type="button" data-page="gift">礼物运营线</button>
+    <button type="button" data-page="mkt">营销素材线</button>
+  </nav>
+  <button type="button" class="cfg" id="open-models">模型与规格</button>
 </header>
-<nav>
-  <button type="button" data-page="gen">生成</button>
-  <button type="button" data-page="lib">素材库</button>
-  <button type="button" data-page="gift">礼物线</button>
-  <button type="button" data-page="mkt">营销素材线</button>
-</nav>
-<div class="note">礼物、营销素材和效果数据都是模拟的，没有连接真实的直播后台或广告账户。两条策略线各看各的数据，不会互相触发。</div>
+<div class="note">模拟数据。两条线各看各的。礼物的一键提需、营销的一键裂变都会回到生成工作台。</div>
 <div id="view"></div>
+<div id="modal" class="modal hide">
+  <div class="sheet">
+    <div class="bar"><b>模型与规格</b><button type="button" class="x" id="close-models">关闭</button></div>
+    <iframe id="modal-frame" title="模型与规格"></iframe>
+  </div>
+</div>
 <script>
-const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 const $ = s => document.querySelector(s);
+const GIFT_CHIPS=["秀场直播：国风仙侠玫瑰小熊，520 钻，要有玫瑰和胖乎乎的小熊","语聊房：心动告白，99 钻，粉色爱心和信封","秀场直播：赛博机甲座驾，999 钻","语聊房：周年庆舞台应援，88 钻"];
+const MKT_CHIPS=["主播才艺高光，巨量引擎，竖版","PK 冲榜，快手磁力，竖版","同城心动连麦，小红书","贵族进场，端内活动 KV，横版"];
 let CFG=null, PAGE="gen", FILTER={kind:"",market:"",status:""}, timer=null, loaded={};
+let MODE="gift", SEL="", LAST=[], DRAFTS=[], PENDING=null, WARNS=[], frameKey="", fillReq=false, PREFILL_REQ="";
 
-async function api(path){
-  const r=await fetch(path);
+async function api(path, body){
+  const r=await fetch(path, body===undefined?{}:{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
   const j=await r.json();
-  if(!r.ok) throw new Error(j.error||r.status);
+  if(!r.ok) throw new Error(j.error||("HTTP "+r.status));
   return j;
 }
 function pageFromHash(){
@@ -101,47 +115,203 @@ function go(page, frame){
   nav();
   render(frame);
 }
-
-function workCard(w){
-  const pill=w.line==="礼物"?"gift":"mkt";
-  const jump=w.line==="营销"
-    ? `<div class="meta"><button type="button" class="link" data-jump="workshop">到营销素材线的裂变工坊查看</button></div>`
-    : `<div class="meta">在下方生成区里处理</div>`;
-  return `<div class="work"><span class="pill ${pill}">${esc(w.label)}</span>${w.card_type?`<span class="pill plain">${esc(w.card_type)}</span>`:""}
-    <div><b>${esc(w.title)}</b></div>
-    <div class="meta">${esc(w.id)} · ${esc(w.status)}${w.at?" · "+esc(w.at):""}</div>${jump}</div>`;
+function originOf(url){
+  try{ return new URL(url).origin; }catch(e){ return ""; }
 }
 
-async function renderInbox(box){
+function merged(){
+  const seen=new Set(), out=[];
+  const extra=DRAFTS.slice();
+  if(PENDING) extra.push(PENDING);
+  for(const w of extra.concat(LAST)){
+    if(!w||!w.id) continue;
+    const k=w.line+":"+w.id;
+    if(seen.has(k)) continue;
+    seen.add(k);
+    out.push(w);
+  }
+  return out;
+}
+function findWork(key){
+  return merged().find(w=>(w.line+":"+w.id)===key)||null;
+}
+function queueItem(w){
+  const k=w.line+":"+w.id;
+  const pill=w.line==="礼物"?"gift":"mkt";
+  const tag=w.line==="礼物"?"礼物":"营销";
+  const jump=w.line==="营销"&&!w.local?`<div class="meta"><button type="button" class="link" data-jump="workshop">在营销素材线查看</button></div>`:"";
+  const when=w.at?String(w.at).slice(5,16):"";
+  return `<div class="q ${k===SEL?"on":""}" data-key="${esc(k)}">
+    <div><span class="pill ${pill}">${tag}</span>${w.label?`<span class="pill plain">${esc(w.label)}</span>`:""}</div>
+    <div class="qt">${esc(w.title||w.id)}</div>
+    <div class="meta">${esc(w.status||"")}${when?" · "+esc(when):""}</div>
+    ${jump}</div>`;
+}
+function paintQueue(){
+  const box=$("#queue");
+  if(!box) return;
+  const items=merged();
+  box.innerHTML=items.length?items.map(queueItem).join(""):`<div class="meta">还没有任务。左边写一句话，或到礼物线、营销线点建议卡。</div>`;
+  const warns=$("#warns");
+  if(warns) warns.innerHTML=WARNS.map(w=>`<p class="warn">${esc(w)}</p>`).join("");
+}
+function syncModes(){
+  document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("on", b.dataset.mode===MODE));
+  const chips=MODE==="gift"?GIFT_CHIPS:MKT_CHIPS;
+  const box=$("#chips");
+  if(box) box.innerHTML=chips.map(c=>`<button type="button" class="chip" data-chip="${esc(c)}">${esc(c.length>18?c.slice(0,18)+"…":c)}</button>`).join("");
+  const hint=$("#mode-hint");
+  if(hint) hint.textContent=MODE==="gift"?"提交后开始生成礼物方案。":"只会把这句话填进右侧裂变工坊，点那边的「批量生成」才会出图。";
+  const req=$("#req");
+  if(req) req.placeholder=MODE==="gift"?"例：秀场直播的玫瑰小熊，520 钻，要有玫瑰和胖乎乎的小熊":"例：主播才艺高光，竖版，适合巨量引擎";
+}
+function showCanvas(w){
+  const frame=$("#canvas-frame");
+  if(!frame||!CFG) return;
+  let src, key, msg=null;
+  if(!w){
+    src=CFG.agent+"/?embed=1&canvas=1";
+    key="empty";
+  }else if(w.line==="礼物"){
+    src=CFG.agent+"/?embed=1&canvas=1&task="+encodeURIComponent(w.id);
+    key="gift:"+w.id;
+  }else if(w.local){
+    src=CFG.adloop+"/?embed=1&canvas=1";
+    key="draft:"+w.id;
+    msg={type:"studio", action:"prefill", prompt:w.prompt||"", prefill:w.prefill||null};
+  }else{
+    src=CFG.adloop+"/?embed=1&canvas=1&job="+encodeURIComponent(w.id);
+    key="job:"+w.id;
+  }
+  if(frameKey===key) return;
+  frameKey=key;
+  frame.onload=()=>{
+    if(msg) frame.contentWindow.postMessage(msg, originOf(CFG.adloop));
+  };
+  frame.src=src;
+}
+function applyStudioState(){
+  if(!$("#studio")) return;
+  syncModes();
+  if(fillReq && $("#req")){ $("#req").value=PREFILL_REQ; fillReq=false; }
+  paintQueue();
+  const w=findWork(SEL);
+  if(w) showCanvas(w);
+  else if(!frameKey) showCanvas(null);
+}
+function bindStudio(){
+  $("#modes").onclick=e=>{
+    const b=e.target.closest("[data-mode]");
+    if(!b) return;
+    MODE=b.dataset.mode;
+    syncModes();
+  };
+  $("#chips").onclick=e=>{
+    const b=e.target.closest("[data-chip]");
+    if(!b||!$("#req")) return;
+    $("#req").value=b.dataset.chip;
+    $("#req").focus();
+  };
+  $("#queue").onclick=e=>{
+    if(e.target.closest("[data-jump]")) return;
+    const q=e.target.closest("[data-key]");
+    if(!q) return;
+    SEL=q.dataset.key;
+    paintQueue();
+    showCanvas(findWork(SEL));
+  };
+  $("#send").onclick=submitReq;
+}
+async function submitReq(){
+  const req=$("#req");
+  const err=$("#s-err");
+  const text=(req&&req.value||"").trim();
+  if(!text){ if(err) err.textContent="先写一句话需求"; return; }
+  if(err) err.textContent="";
+  if(MODE==="gift"){
+    const btn=$("#send");
+    btn.disabled=true;
+    try{
+      const d=await api("/api/studio/task",{request:text});
+      req.value="";
+      PENDING={line:"礼物", id:d.id, title:text, status:"进行中", label:"直接提需"};
+      SEL="礼物:"+d.id;
+      showCanvas(PENDING);
+      paintQueue();
+      refreshQueue();
+    }catch(e){ if(err) err.textContent=e.message; }
+    btn.disabled=false;
+    return;
+  }
+  const id="draft-"+Date.now();
+  const w={line:"营销", id, local:true, title:text.slice(0,40), status:"待出图", label:"直接提需", prompt:text};
+  DRAFTS.unshift(w);
+  SEL="营销:"+id;
+  PENDING=null;
+  showCanvas(w);
+  paintQueue();
+  if(err) err.textContent="已填到右侧裂变工坊。点「批量生成」才会出图。";
+}
+function ensureStudio(){
+  if($("#studio")){ applyStudioState(); return; }
+  frameKey="";
+  $("#view").innerHTML=`<div class="studio" id="studio">
+    <aside class="side">
+      <h2>需求输入</h2>
+      <div class="modes" id="modes">
+        <button type="button" data-mode="gift">做礼物</button>
+        <button type="button" data-mode="mkt">做营销素材</button>
+      </div>
+      <textarea id="req" rows="3"></textarea>
+      <div class="chips" id="chips"></div>
+      <button type="button" class="go" id="send">交给 Agent</button>
+      <div class="meta" id="mode-hint"></div>
+      <div class="err" id="s-err"></div>
+      <h2>任务列表</h2>
+      <div id="warns"></div>
+      <div class="queue" id="queue"><div class="meta">加载中…</div></div>
+    </aside>
+    <div class="canvas"><iframe class="frame" id="canvas-frame" title="本轮方案"></iframe></div>
+  </div>`;
+  bindStudio();
+  applyStudioState();
+  clearInterval(timer);
+  refreshQueue();
+  timer=setInterval(()=>{ if(PAGE==="gen") refreshQueue(); }, 5000);
+}
+async function refreshQueue(){
+  if(PAGE!=="gen"||!$("#queue")) return;
   let data;
   try{ data=await api("/api/inbox"); }
-  catch(e){ box.innerHTML=`<p class="warn">来源列表加载失败：${esc(e.message)}</p>`; return; }
-  const gifts=data.items.filter(x=>x.line==="礼物");
-  const mkts=data.items.filter(x=>x.line==="营销");
-  const warn=(data.warnings||[]).map(w=>`<p class="warn">${esc(w)}</p>`).join("");
-  const lead=`<p class="meta" style="margin:0 0 8px">下方就是统一的提需、出图和审核。礼物建议卡提过来的任务，会标成「来自礼物建议卡」。营销线这一版仍用自己的裂变工坊出图；带建议卡的作业标成「来自营销建议卡」。</p>`;
-  box.innerHTML=`${lead}${warn}<div class="cols">
-    <div class="card"><h3>礼物任务 <span class="meta">${gifts.length}</span></h3>
-      ${gifts.length?gifts.map(workCard).join(""):`<div class="meta">还没有任务。可以在下方直接提需，或到礼物线把建议卡一键提过来。</div>`}
-    </div>
-    <div class="card"><h3>营销裂变作业 <span class="meta">${mkts.length}</span></h3>
-      ${mkts.length?mkts.map(workCard).join(""):`<div class="meta">还没有裂变作业。营销建议仍在营销素材线自己的裂变工坊里出图，做完会出现在这里，并标成「来自营销建议卡」。</div>`}
-    </div></div>`;
+  catch(e){
+    WARNS=[e.message];
+    paintQueue();
+    return;
+  }
+  LAST=data.items||[];
+  WARNS=data.warnings||[];
+  if(PENDING && LAST.some(w=>w.line===PENDING.line && w.id===PENDING.id)) PENDING=null;
+  if(!SEL){
+    const w=LAST.find(x=>x.line==="礼物")||LAST[0];
+    if(w) SEL=w.line+":"+w.id;
+  }
+  paintQueue();
+  const picked=findWork(SEL);
+  if(picked) showCanvas(picked);
+  else if(!frameKey) showCanvas(null);
 }
 
-function framePage(title, src, withInbox){
-  const view=$("#view");
-  view.innerHTML=`<div class="page">${withInbox?'<div class="inbox" id="inbox"></div>':""}<iframe title="${esc(title)}" src="${esc(src)}"></iframe></div>`;
+function framePage(title, src){
   clearInterval(timer);
-  if(withInbox){
-    const box=view.querySelector("#inbox");
-    renderInbox(box);
-    timer=setInterval(()=>{ if(PAGE==="gen"){ const b=document.querySelector("#inbox"); if(b) renderInbox(b); } }, 8000);
-  }
+  timer=null;
+  frameKey="";
+  $("#view").innerHTML=`<div class="page"><iframe class="frame" title="${esc(title)}" src="${esc(src)}"></iframe></div>`;
 }
 
 async function renderLibrary(){
   clearInterval(timer);
+  timer=null;
+  frameKey="";
   const q=new URLSearchParams();
   if(FILTER.kind) q.set("kind", FILTER.kind);
   if(FILTER.market) q.set("market", FILTER.market);
@@ -177,7 +347,7 @@ async function renderLibrary(){
         <label>状态 <select id="f-status"><option value="" ${FILTER.status?"":"selected"}>全部状态</option>${statuses.map(v=>`<option value="${esc(v)}" ${v===FILTER.status?"selected":""}>${esc(v)}</option>`).join("")}</select></label>
       </div>
     </div>
-    <div class="card" style="padding:0;overflow:auto;max-height:calc(100vh - 280px)">
+    <div class="card" style="padding:0;overflow:auto;max-height:calc(100vh - 160px)">
       <table>
         <tr><th></th><th>编号</th><th>类型</th><th>名称</th><th>业务场景</th><th>状态</th><th>来源建议卡</th></tr>
         ${rows || `<tr><td colspan="7" class="meta" style="padding:16px">这个筛选下没有素材。</td></tr>`}
@@ -190,17 +360,44 @@ async function renderLibrary(){
 
 function render(frame){
   if(!CFG){ $("#view").innerHTML=`<div class="lib"><p class="warn">配置没加载出来。</p></div>`; return; }
+  if(PAGE!=="gen"){ clearInterval(timer); timer=null; frameKey=""; }
   if(PAGE==="lib") return renderLibrary();
+  if(PAGE==="gen") return ensureStudio();
   const src = PAGE==="mkt" && frame==="workshop" ? CFG.frames.workshop : CFG.frames[PAGE];
-  const key={gen:"生成",gift:"礼物线",mkt:"营销素材线"}[PAGE];
-  if(loaded[PAGE]===src && $("#view iframe") && PAGE!=="gen") return;
+  const key={gift:"礼物运营线",mkt:"营销素材线"}[PAGE];
+  if(loaded[PAGE]===src && $("#view iframe")) return;
   loaded[PAGE]=src;
-  if(PAGE==="gen"){
-    framePage("生成", CFG.frames.gen, true);
-    return;
-  }
-  framePage(key, src, false);
+  framePage(key, src);
 }
+
+function allowedOrigin(origin){
+  return [CFG.agent, CFG.adloop, CFG.giftops].some(u=>originOf(u)===origin);
+}
+window.addEventListener("message", e=>{
+  if(!CFG || !e.data || e.data.type!=="studio-open") return;
+  if(!allowedOrigin(e.origin)) return;
+  const d=e.data;
+  if(d.kind==="gift" && d.taskId){
+    MODE="gift";
+    PREFILL_REQ=d.request||"";
+    fillReq=!!d.request;
+    PENDING={line:"礼物", id:d.taskId, title:d.request||d.taskId, status:"进行中", label:"来自礼物建议卡"};
+    SEL="礼物:"+d.taskId;
+  }else if(d.kind==="mkt"){
+    MODE="mkt";
+    const id="draft-"+Date.now();
+    const prompt=d.prompt||(d.prefill&&d.prefill.prompt)||"";
+    const w={line:"营销", id, local:true, title:d.title||"营销建议", status:"待出图", label:"来自营销建议卡", prompt, prefill:d.prefill||null, suggestionId:d.suggestionId||""};
+    if(d.suggestionId) DRAFTS=DRAFTS.filter(x=>x.suggestionId!==d.suggestionId);
+    DRAFTS.unshift(w);
+    PREFILL_REQ=prompt||d.title||"";
+    fillReq=!!PREFILL_REQ;
+    SEL="营销:"+id;
+    PENDING=null;
+  }else return;
+  if(PAGE!=="gen") go("gen");
+  else applyStudioState();
+});
 
 $("#view").addEventListener("click", e=>{
   const b=e.target.closest("[data-jump]");
@@ -208,6 +405,13 @@ $("#view").addEventListener("click", e=>{
   go("mkt", b.dataset.jump);
 });
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>go(b.dataset.page));
+$("#open-models").onclick=()=>{
+  const f=$("#modal-frame");
+  if(CFG && !f.getAttribute("src")) f.src=CFG.agent+"/?embed=1&tab=models";
+  $("#modal").classList.remove("hide");
+};
+$("#close-models").onclick=()=>$("#modal").classList.add("hide");
+$("#modal").onclick=e=>{ if(e.target.id==="modal") $("#modal").classList.add("hide"); };
 window.addEventListener("hashchange", ()=>{ const p=pageFromHash(); if(p!==PAGE) go(p); });
 
 (async()=>{

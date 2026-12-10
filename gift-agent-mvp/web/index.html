@@ -2,7 +2,16 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<script>if(/[?&]embed=1(?:&|$)/.test(location.search))document.documentElement.classList.add("embed")</script>
+<script>
+(function(){
+  var q=new URLSearchParams(location.search);
+  var root=document.documentElement;
+  if(q.get("embed")==="1") root.classList.add("embed");
+  if(q.get("canvas")==="1") root.classList.add("canvas");
+  var tab=q.get("tab");
+  if(tab==="models"||tab==="gifts") root.classList.add("tab-"+tab);
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>礼物生产 Agent 原型</title>
 <style>
@@ -10,8 +19,20 @@
   * { box-sizing:border-box; }
   body { margin:0; font:14px/1.55 -apple-system,"PingFang SC","Helvetica Neue",sans-serif; background:var(--bg); color:var(--text); }
   header { display:flex; align-items:center; gap:24px; padding:12px 24px; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
-  html.embed header h1, html.embed header .hint { display:none; }
-  html.embed header { gap:12px; padding:8px 16px; }
+  html.embed header { display:none; }
+  html.tab-models #tab-tasks, html.tab-models #tab-gifts { display:none !important; }
+  html.tab-models #tab-models { display:grid !important; }
+  html.tab-gifts #tab-tasks, html.tab-gifts #tab-models { display:none !important; }
+  html.tab-gifts #tab-gifts { display:grid !important; }
+  html.canvas #tab-tasks { display:block; padding:12px 16px; max-width:none; }
+  html.canvas #tab-tasks > div:first-child { display:none; }
+  html.canvas #detail { border:0; background:transparent; padding:4px 4px 24px; box-shadow:none; }
+  html.canvas .grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  html.canvas .proc { margin-top:16px; border:1px dashed var(--line); border-radius:10px; background:#fff; }
+  html.canvas .proc > summary { cursor:pointer; padding:10px 14px; color:var(--text); font-size:13px; list-style:none; }
+  html.canvas .proc > summary::-webkit-details-marker { display:none; }
+  html.canvas .proc .inside { padding:0 14px 14px; }
+  @media(max-width:640px){ html.canvas .grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
   header h1 { font-size:16px; margin:0; }
   nav button { border:0; background:none; font-size:14px; padding:6px 10px; border-radius:6px; cursor:pointer; color:var(--sub); }
   nav button.on { background:#eeeaff; color:var(--pri); font-weight:600; }
@@ -98,7 +119,7 @@
     </div>
     <div class="tasks" id="taskList"></div>
   </div>
-  <div id="detail" class="card"><div class="empty">左边提一个需求，或选一个任务</div></div>
+  <div id="detail" class="card"><div class="empty">选一个任务，或提交一条新需求</div></div>
 </div>
 
 <div id="tab-gifts" class="wrap" style="display:none;grid-template-columns:1fr"><div class="card" id="gifts"></div></div>
@@ -110,7 +131,10 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const STATUS = {running:"执行中", waiting:"等人处理", scheduled:"已排期", done:"已上架", failed:"失败", interrupted:"已中断"};
 const WAIT = {pick:"等选稿", review:"等复审", schedule:"等确认上架时间", budget:"等预算确认"};
 const EXAMPLES = ["520 告白礼物，价值 520 钻，要有玫瑰和小熊", "春节礼物，88 钻，招财小金龙抱红包", "1314 钻的豪华城堡，粉紫色，七夕当天晚上 8 点上", "9.9 钻的小奶茶，夏日清爽感"];
-let current = null, lastSig = "", tab = "tasks";
+const QS = new URLSearchParams(location.search);
+const CANVAS = QS.get("canvas") === "1";
+let current = QS.get("task") || null, lastSig = "", tab = "tasks";
+if (QS.get("tab") === "gifts" || QS.get("tab") === "models" || QS.get("tab") === "tasks") tab = QS.get("tab");
 
 async function api(path, body) {
   const r = await fetch(path, body ? {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(body)} : {});
@@ -186,9 +210,74 @@ function actionPanel(t) {
   return "";
 }
 
+function slimCard(t, v) {
+  const picking = t.waiting_for === "pick";
+  let img;
+  if (v.spec) img = `<img alt="" src="/files/${esc(v.spec)}?${esc(t.updated_at)}">`;
+  else img = `<span class="spin">${v.status === "generating" ? "生成中" : v.status === "pending" ? "排队中" : "生成失败"}</span>`;
+  const can = picking && v.spec && v.model_used !== "placeholder";
+  return `<div class="v ${t.picked === v.vid ? "picked" : ""}">
+    <div class="img">${img}</div>
+    <div class="b">
+      <div class="n">${esc(v.name)}</div>
+      ${can ? `<div class="row"><button class="btn ${v.pass ? "" : "ghost"}" onclick="doPick(${v.vid})">选定</button><button class="btn ghost" data-name="${esc(v.name)}" onclick="doPartial(this)">局部重出</button></div>` : ""}
+    </div></div>`;
+}
+function qcLine(v) {
+  const qc = v.qc || {};
+  const tries = (v.attempts || []).map(a => a.ok ? `${a.model}（${a.secs}s）` : `${a.model} ✗`).join(" → ");
+  const flag = v.pass === true ? "通过" : v.pass === false ? "未通过" : "未检";
+  return `<div class="kv"><div><b>${esc(v.name)}</b> · ${flag} ${qc.score ?? ""}</div>
+    <div>模型：${esc(v.model_used || v.model_planned || "—")}${tries ? " · " + esc(tries) : ""}</div>
+    ${qc.summary ? `<div>质检：${esc(qc.summary)}</div>` : ""}
+    ${(qc.defects || []).map(d => `<div>· ${esc(d.type)}：${esc(d.detail)}</div>`).join("")}
+    ${v.prompt ? `<details><summary>出图提示词</summary><div class="meta">${esc(v.prompt)}</div></details>` : ""}
+  </div>`;
+}
+function canvasDetail(t, procOpen, oldOpen) {
+  const cur = t.variants.filter(v => v.round === t.round);
+  const old = t.variants.filter(v => v.round !== t.round);
+  const spent = (t.cost && t.cost.spent != null) ? Number(t.cost.spent).toFixed(2) : "0.00";
+  const humans = (t.human_actions || []).length;
+  const status = `${STATUS[t.status] || t.status}${t.waiting_for ? "：" + (WAIT[t.waiting_for] || "") : ""}`;
+  const sched = t.schedule && t.schedule.time ? " · 上架 " + esc(t.schedule.time) : "";
+  const metrics = t.metrics ? `<div class="metrics">${Object.entries(t.metrics).map(([k, v]) => `<div class="metric"><div class="k">${esc(k)}</div><div class="val">${esc(v)}</div></div>`).join("")}</div>` : "";
+  const timeline = `<ul class="tl">${t.events.slice().reverse().map(e => `<li><span class="dot ${e.kind === "human" ? "human" : e.status}"></span>
+      <div><span class="tt">${esc(e.title)}</span><span class="kind">${{step:"Agent", ask:"等人", human:"人工", info:"Agent", error:"错误"}[e.kind] || ""} · ${esc((e.ts || "").slice(11))}${e.end_ts ? " → " + esc(e.end_ts.slice(11)) : ""}</span>${kv(e.detail)}</div></li>`).join("")}</ul>`;
+  return `
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <h2>${esc(t.gift_name || "规划中…")}</h2>
+      <span class="badge ${t.status}">${esc(status)}</span>
+    </div>
+    <div class="meta">第 ${t.round} 轮 · 生成花费 ${spent} 元 · 人工介入 ${humans} 次${sched}</div>
+    ${actionPanel(t)}
+    <h3>本轮方案</h3>
+    ${cur.length ? `<div class="grid">${cur.map(v => slimCard(t, v)).join("")}</div>` : `<div class="meta">Agent 正在规划，约 20–60 秒…</div>`}
+    <details class="proc"${procOpen ? " open" : ""}>
+      <summary>▸ 展开 Agent 执行过程与质检详情</summary>
+      <div class="inside">
+        <div class="meta">${esc(t.request)}</div>
+        ${t.source ? `<div class="meta" style="margin-top:4px"><span class="badge running">来自礼物建议卡 ${esc(t.source.suggestion_id)} · ${esc(t.source.type)}</span></div>` : ""}
+        ${metrics}
+        <h3>质检</h3>
+        ${cur.map(qcLine).join("") || `<div class="meta">还没有质检结果</div>`}
+        ${old.length ? `<details class="oldrounds"${oldOpen ? " open" : ""}><summary>前几轮的方案（${old.length} 版）</summary><div class="grid" style="margin-top:8px">${old.map(v => variantCard(t, v)).join("")}</div></details>` : ""}
+        <h3>执行过程</h3>
+        ${timeline}
+      </div>
+    </details>`;
+}
 function renderDetail(t) {
   const keep = {};
   ["fb", "cm", "when"].forEach(id => { const el = document.getElementById(id); if (el && el.value && document.activeElement === el) keep[id] = el.value; else if (el && el.dataset.dirty) keep[id] = el.value; });
+  const procOpen = !!(document.querySelector("details.proc") && document.querySelector("details.proc").open);
+  const oldOpen = !!(document.querySelector("details.oldrounds") && document.querySelector("details.oldrounds").open);
+  if (CANVAS) {
+    $("#detail").innerHTML = canvasDetail(t, procOpen, oldOpen);
+    Object.entries(keep).forEach(([id, val]) => { const el = document.getElementById(id); if (el) { el.value = val; el.dataset.dirty = 1; } });
+    ["fb", "cm", "when"].forEach(id => { const el = document.getElementById(id); if (el) el.oninput = () => el.dataset.dirty = 1; });
+    return;
+  }
   const cur = t.variants.filter(v => v.round === t.round);
   const old = t.variants.filter(v => v.round !== t.round);
   const metrics = t.metrics ? `<div class="metrics">${Object.entries(t.metrics).map(([k, v]) => `<div class="metric"><div class="k">${esc(k)}</div><div class="val">${esc(v)}</div></div>`).join("")}</div>` : "";
@@ -216,6 +305,11 @@ async function act(action, body) {
 }
 window.doPick = vid => act("pick", {vid});
 window.doRedo = () => act("redo", {feedback: $("#fb").value});
+window.doPartial = el => {
+  const name = (el && el.dataset && el.dataset.name) || "这一版";
+  const extra = ($("#fb") && $("#fb").value.trim()) || "";
+  act("redo", {feedback: "只重出「" + name + "」这一版" + (extra ? "。" + extra : "")});
+};
 window.doReview = ok => act("review", {approve: ok, comment: $("#cm").value});
 window.doSchedule = mins => {
   let v = $("#when").value;
@@ -226,6 +320,20 @@ window.act = act;
 
 async function refresh() {
   try {
+    if (CANVAS && tab === "tasks") {
+      if (!current) {
+        $("#detail").innerHTML = `<div class="empty">从左侧选一个任务，或提交一条新需求</div>`;
+        return;
+      }
+      try {
+        const t = await api("/api/tasks/" + current);
+        const sig = t.updated_at + ":" + t.events.length;
+        if (sig !== lastSig) { lastSig = sig; renderDetail(t); }
+      } catch (e) {
+        $("#detail").innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+      }
+      return;
+    }
     if (tab === "tasks") {
       const list = await api("/api/tasks");
       $("#taskList").innerHTML = list.map(x => `<div class="task ${x.id === current ? "on" : ""}" data-id="${esc(x.id)}">

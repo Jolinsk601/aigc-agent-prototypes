@@ -44,6 +44,9 @@ textarea{width:100%}
 .line{border-left:3px solid var(--pri);padding:6px 10px;background:#fbf7fd;margin-bottom:12px;font-size:13px}
 .task{background:#f8f0fc;border-radius:6px;padding:6px 10px;margin-top:8px;font-size:12px}
 html.embed header{display:none}
+html.embed nav{background:#fff;border-bottom:1px solid var(--line);padding:0 16px}
+html.embed nav button{color:var(--mute);padding:8px 12px}
+html.embed nav button.on{color:var(--pri);border-color:var(--pri)}
 </style>
 </head>
 <body>
@@ -169,7 +172,8 @@ function sugCard(s){
       ${s.status=="待处理"?igSel(id):""}</div></div>`
       :`<div class="flex" style="margin-top:8px"><span class="mute">只提示，不生成需求：面板位置、缩略图和下架都由礼物运营在后台人工操作。</span>${igSel(id)}</div>`;
   }else if(s.status=="已提需"){
-    act=`<div class="task" id="tk${id}">已提需给礼物生产 Agent · 任务 ${esc(s.task_id)} · 读取状态中…</div><div class="mute" style="margin-top:4px">提需内容：${esc(s.final_request)}${s.final_request!=s.request?' <span class="pill warn">运营改过</span>':""}</div>`;
+    const back=document.documentElement.classList.contains("embed")?`<button class="btn sm" type="button" onclick="openStudio('${esc(s.task_id)}')">在生成工作台查看</button>`:"";
+    act=`<div class="task" id="tk${id}">已提需给礼物生产 Agent · 任务 ${esc(s.task_id)} · 读取状态中…</div><div class="flex" style="margin-top:6px">${back}<span class="mute">提需内容：${esc(s.final_request)}${s.final_request!=s.request?' <span class="pill warn">运营改过</span>':""}</span></div>`;
   }else act=`<div class="mute" style="margin-top:8px">已忽略：${esc(s.ignore_reason)}</div>`;
   return `<div class="sug"><div class="hd"><span class="pill ${TYPEC[s.type]||""}">${s.type}</span><b>${esc(s.title)}</b><span class="mute">${id} · ${MK(s.market)} · 数据截至 ${s.as_of}</span></div>
    <p style="margin:6px 0">${esc(s.summary)}</p><ul>${(s.reasons||[]).map(r=>`<li>${esc(r)}</li>`).join("")}</ul>${pre}${act}
@@ -182,7 +186,8 @@ async function loadTask(sid,tid){const el=document.getElementById("tk"+sid);if(!
 async function scan(){const b=$("#scanb");b.disabled=true;b.textContent="扫描中…（大模型写卡约 10–20 秒）";try{const r=await api("/api/scan",{});toast(r.error||`规则命中 ${r.rules_hit} 条，新增 ${r.new_cards} 张卡，${r.skipped_existing} 张 14 天内出过（${r.secs}s）`)}catch(e){toast(e.message)}SUGF="待处理";render()}
 async function adopt(id){try{await api(`/api/suggestions/${id}/adopt`,{});toast("已采纳");render()}catch(e){toast(e.message)}}
 async function ignore(id){const r=$("#ig"+id).value;if(!r)return toast("请先选忽略原因");await api(`/api/suggestions/${id}/ignore`,{reason:r});toast("已忽略");render()}
-async function submitSug(id){const rq=$("#rq"+id).value.trim();try{const s=await api(`/api/suggestions/${id}/submit`,{request:rq});toast("已提需，礼物生产 Agent 任务 "+s.task_id);SUGF="已提需";render()}catch(e){toast(e.message)}}
+function openStudio(taskId){if(window.parent!==window) window.parent.postMessage({type:"studio-open",kind:"gift",taskId:taskId},"*")}
+async function submitSug(id){const rq=$("#rq"+id).value.trim();try{const s=await api(`/api/suggestions/${id}/submit`,{request:rq});toast("已提需，礼物生产 Agent 任务 "+s.task_id);if(document.documentElement.classList.contains("embed")&&window.parent!==window){window.parent.postMessage({type:"studio-open",kind:"gift",taskId:s.task_id,request:rq,suggestionId:id},"*")}SUGF="已提需";render()}catch(e){toast(e.message)}}
 
 /* ---------- 验收指标 ---------- */
 async function rKpi(m){
