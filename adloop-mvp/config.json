@@ -1,0 +1,27 @@
+{
+  "port": 8792,
+  "llm": {
+    "base_url": "https://api.deepseek.com",
+    "model": "deepseek-flash",
+    "key_env": "DEEPSEEK_API_KEY",
+    "effort": "low"
+  },
+  "thresholds": {
+    "asset_min_impressions": 5000,
+    "asset_min_spend": 50,
+    "roas_min_installs": 30,
+    "tag_min_assets": 2
+  },
+  "fatigue": {
+    "spend_top_pct": 0.2,
+    "spend_drop": 0.30,
+    "ctr_drop": 0.15,
+    "window_days": 3
+  },
+  "combo": {
+    "top_pct": 0.2,
+    "min_top_n": 2,
+    "max_cards_per_market": 2
+  },
+  "cost_per_image_usd": 0.04
+}
