@@ -1,0 +1,44 @@
+{
+  "port": 8794,
+  "gift_agent_url": "http://localhost:8790",
+  "llm": {
+    "base_url": "https://api.deepseek.com",
+    "model": "deepseek-flash",
+    "key_env": "DEEPSEEK_API_KEY",
+    "effort": "low"
+  },
+  "price_tiers": [
+    {"name": "入门", "max": 99},
+    {"name": "中档", "max": 999},
+    {"name": "高档", "max": 9999},
+    {"name": "豪华", "max": null}
+  ],
+  "new_product_days": 6,
+  "effect_window": [7, 15],
+  "thresholds": {
+    "gift_min_days_listed": 7,
+    "gift_min_panel_uv": 2000,
+    "gift_min_senders": 30,
+    "repeat_min_senders": 50,
+    "tag_min_gifts": 2
+  },
+  "rules": {
+    "decline": {"min_days_listed": 30, "history_days": 30, "top_pct": 0.2, "window_days": 7,
+                "revenue_drop": 0.30, "conv_drop": 0.20},
+    "gap": {"min_index": 1.2, "min_gifts": 2, "max_cards": 3},
+    "holiday": {"lead_days": 21, "min_on_shelf": 2, "last_index_min": 1.0, "launch_days_before": 3,
+                "launch_time": "20:00", "holiday_window": [-7, 3]},
+    "novelty": {"revenue_top_pct": 0.5},
+    "quadrant_window_days": 14,
+    "quadrant_card_margin": 0.15,
+    "dedupe_days": 14
+  },
+  "holidays": [
+    {"name": "新年跨年", "date": "2026-12-31", "markets": ["SA", "AE"], "last_date": "2025-12-31"},
+    {"name": "斋月", "date": "2027-02-08", "markets": ["SA", "AE"], "last_date": "2026-02-18"},
+    {"name": "情人节", "date": "2027-02-14", "markets": ["AE"], "last_date": "2026-02-14"},
+    {"name": "沙特建国日", "date": "2027-02-22", "markets": ["SA"], "last_date": "2026-02-22"},
+    {"name": "开斋节", "date": "2027-03-10", "markets": ["SA", "AE"], "last_date": "2026-03-20"},
+    {"name": "阿联酋国庆日", "date": "2027-12-02", "markets": ["AE"], "last_date": "2026-12-02"}
+  ]
+}

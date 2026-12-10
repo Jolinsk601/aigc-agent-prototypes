@@ -67,7 +67,7 @@ class H(BaseHTTPRequestHandler):
         p = self.path.split("?")[0]
         try:
             if p == "/api/tasks":
-                return self._send(200, {"id": agent.create_task(body.get("request"))})
+                return self._send(200, {"id": agent.create_task(body.get("request"), body.get("source"))})
             m = re.match(r"^/api/tasks/([\w-]+)/(\w+)$", p)
             if not m:
                 return self._send(404, {"error": "not found"})

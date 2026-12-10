@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<script>if(/[?&]embed=1(?:&|$)/.test(location.search))document.documentElement.classList.add("embed")</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>礼物生产 Agent 原型</title>
 <style>
@@ -9,6 +10,8 @@
   * { box-sizing:border-box; }
   body { margin:0; font:14px/1.55 -apple-system,"PingFang SC","Helvetica Neue",sans-serif; background:var(--bg); color:var(--text); }
   header { display:flex; align-items:center; gap:24px; padding:12px 24px; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  html.embed header h1, html.embed header .hint { display:none; }
+  html.embed header { gap:12px; padding:8px 16px; }
   header h1 { font-size:16px; margin:0; }
   nav button { border:0; background:none; font-size:14px; padding:6px 10px; border-radius:6px; cursor:pointer; color:var(--sub); }
   nav button.on { background:#eeeaff; color:var(--pri); font-weight:600; }
@@ -191,7 +194,7 @@ function renderDetail(t) {
   const metrics = t.metrics ? `<div class="metrics">${Object.entries(t.metrics).map(([k, v]) => `<div class="metric"><div class="k">${esc(k)}</div><div class="val">${esc(v)}</div></div>`).join("")}</div>` : "";
   $("#detail").innerHTML = `
     <div class="row" style="justify-content:space-between">
-      <div><h2>${esc(t.gift_name || "规划中…")}</h2><div class="meta">${esc(t.request)}</div></div>
+      <div><h2>${esc(t.gift_name || "规划中…")}</h2><div class="meta">${esc(t.request)}</div>${t.source ? `<div class="meta" style="margin-top:4px"><span class="badge running" title="${esc(t.source.evidence)}">来自礼物建议卡 ${esc(t.source.suggestion_id)} · ${esc(t.source.type)}${t.source.edited ? " · 运营改过" : ""}</span></div>` : ""}</div>
       <div style="text-align:right"><span class="badge ${t.status}">${STATUS[t.status] || t.status}${t.waiting_for ? "：" + WAIT[t.waiting_for] : ""}</span>
       <div class="meta" style="margin-top:4px">第 ${t.round} 轮｜生成花费 ${t.cost.spent.toFixed(2)} 元｜人工介入 ${t.human_actions.length} 次${t.schedule.time ? "｜上架 " + esc(t.schedule.time) : ""}</div></div>
     </div>
@@ -226,7 +229,7 @@ async function refresh() {
     if (tab === "tasks") {
       const list = await api("/api/tasks");
       $("#taskList").innerHTML = list.map(x => `<div class="task ${x.id === current ? "on" : ""}" data-id="${esc(x.id)}">
-        <div class="r">${esc(x.gift_name || x.request)}</div>
+        <div class="r">${esc(x.gift_name || x.request)}${x.source ? ' <span class="meta">· 建议卡</span>' : ""}</div>
         <div class="meta"><span class="badge ${x.status}">${STATUS[x.status] || x.status}${x.waiting_for ? "：" + WAIT[x.waiting_for] : ""}</span> ${esc(x.created_at.slice(5, 16))}</div></div>`).join("");
       document.querySelectorAll(".task").forEach(el => el.onclick = () => { current = el.dataset.id; lastSig = ""; refresh(); });
       if (!current && list.length) current = list[0].id;

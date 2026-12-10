@@ -1,0 +1,7 @@
+data/
+config.local.json
+.env
+__pycache__/
+*.pyc
+.DS_Store
+server.log

@@ -83,16 +83,7 @@ def write_csv(path, header, rows):
         w.writerows(rows)
 
 
-def main():
-    rng = random.Random(SEED)
-    if os.path.exists(DB_PATH):
-        os.remove(DB_PATH)
-    import shutil
-    shutil.rmtree(os.path.join(os.path.dirname(DB_PATH), "creatives"), ignore_errors=True)  # 旧的出图文件
-    init_db()
-    os.makedirs(SAMPLES, exist_ok=True)
-    assets = build_assets(rng)
-
+def _store_assets(assets):
     conn = db()
     for a in assets:
         conn.execute(
@@ -105,6 +96,27 @@ def main():
                       a["created_at"]))
     conn.commit()
     conn.close()
+
+
+def ensure_demo_db():
+    """没有数据库时写入一份模拟素材（随机种子固定）。已有库则不改、不删。"""
+    if os.path.exists(DB_PATH):
+        return False
+    init_db()
+    _store_assets(build_assets(random.Random(SEED)))
+    return True
+
+
+def main():
+    rng = random.Random(SEED)
+    if os.path.exists(DB_PATH):
+        os.remove(DB_PATH)
+    import shutil
+    shutil.rmtree(os.path.join(os.path.dirname(DB_PATH), "creatives"), ignore_errors=True)  # 旧的出图文件
+    init_db()
+    os.makedirs(SAMPLES, exist_ok=True)
+    assets = build_assets(rng)
+    _store_assets(assets)
 
     plat = {c: [] for c in sim.FORMATS}
     mmp = []

@@ -95,6 +95,12 @@ class H(BaseHTTPRequestHandler):
                     return self._send(404, {"error": "没有这个文件"})
                 with open(path, "rb") as f:
                     return self._send(200, f.read(), "image/png" if path.endswith(".png") else "image/jpeg")
+            if p == "/api/jobs":
+                conn = db()
+                rows = [dict(r) for r in conn.execute(
+                    "SELECT job_id, suggestion_id, status, created_at FROM creative_jobs ORDER BY created_at DESC")]
+                conn.close()
+                return self._send(200, rows)
             m = re.match(r"^/api/jobs/(JOB_\w+)$", p)
             if m:
                 return self._send(200, creative.job_view(m.group(1)))

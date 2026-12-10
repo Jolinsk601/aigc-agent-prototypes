@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIGC 营销中台</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--mute:#6b7383;--line:#e4e7ec;--pri:#3b5bdb;--ok:#2b8a3e;--bad:#c92a2a}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:14px/1.55 -apple-system,"PingFang SC","Helvetica Neue",sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column}
+header{background:#151a2d;color:#fff;padding:12px 22px 0;display:flex;align-items:center;gap:18px}
+header h1{font-size:18px;margin:0;font-weight:600}
+header .sub{color:#aab3cf;font-size:12px;margin-top:2px}
+.y{flex:0 0 auto}
+nav{display:flex;gap:4px;background:#151a2d;padding:0 18px}
+nav button{background:none;border:0;color:#aab3cf;padding:10px 16px;font-size:14px;cursor:pointer;border-bottom:3px solid transparent}
+nav button.on{color:#fff;border-color:#748ffc}
+.note{background:#fff8e8;color:#7a5b12;font-size:12px;padding:6px 22px;border-bottom:1px solid #f3e6c4}
+#view{flex:1;min-height:0;display:flex;flex-direction:column}
+.page{flex:1;min-height:0;display:flex;flex-direction:column}
+.inbox{padding:12px 22px 0;flex:0 0 auto}
+.inbox h2{font-size:14px;margin:0 0 8px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+.card h3{margin:0 0 8px;font-size:13px}
+.work{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:6px;background:#fafbfc}
+.work b{font-weight:600}
+.meta{color:var(--mute);font-size:12px}
+.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;background:#edf2ff;color:var(--pri);margin-right:4px}
+.pill.gift{background:#f8f0fc;color:#8e44ad}
+.pill.mkt{background:#e7f5ff;color:#1864ab}
+.pill.plain{background:#f1f3f5;color:#495057}
+.warn{color:var(--bad);font-size:12px;margin:0 0 8px}
+iframe{flex:1;width:100%;border:0;background:#fff;min-height:420px}
+.lib{padding:16px 22px 28px;overflow:auto}
+.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+select{border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;background:#fff}
+table{border-collapse:collapse;width:100%;font-size:13px;background:#fff}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{color:var(--mute);font-weight:500;background:#fafbfc;position:sticky;top:0}
+.thumb{width:44px;height:44px;object-fit:cover;border-radius:6px;background:#20222b}
+.ph{width:44px;height:44px;border-radius:6px;display:grid;place-items:center;font-size:12px;color:#fff}
+.ph.g{background:#8e44ad}.ph.m{background:#3b5bdb}
+.hide{display:none}
+button.link{background:none;border:0;color:var(--pri);cursor:pointer;padding:0;font:inherit}
+@media(max-width:800px){.cols{grid-template-columns:1fr}header{flex-wrap:wrap}.y{width:100%}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>AIGC 营销中台</h1>
+    <div class="sub">先统一提需、生成、审核，再分成礼物线和营销素材线</div>
+  </div>
+  <svg class="y" viewBox="0 0 470 62" width="430" height="58" role="img" aria-label="Y 字形：提需生成审核进入统一素材库，再分成礼物线和营销素材线，建议回到提需">
+    <rect x="1" y="18" width="126" height="26" rx="6" fill="#1e2744" stroke="#8ea2ff"/>
+    <text x="64" y="35" text-anchor="middle" fill="#fff" font-size="11" font-family="PingFang SC,sans-serif">提需 · 生成 · 审核</text>
+    <line x1="127" y1="31" x2="146" y2="31" stroke="#8ea2ff"/>
+    <rect x="146" y="18" width="92" height="26" rx="6" fill="#1e2744" stroke="#8ea2ff"/>
+    <text x="192" y="35" text-anchor="middle" fill="#fff" font-size="11" font-family="PingFang SC,sans-serif">统一素材库</text>
+    <path d="M238 31 H254 V14 H268" fill="none" stroke="#8ea2ff" stroke-width="1.4"/>
+    <path d="M254 31 V48 H268" fill="none" stroke="#8ea2ff" stroke-width="1.4"/>
+    <rect x="268" y="2" width="112" height="24" rx="6" fill="#1e2744" stroke="#e599f7"/>
+    <text x="324" y="18" text-anchor="middle" fill="#fff" font-size="11" font-family="PingFang SC,sans-serif">礼物线</text>
+    <rect x="268" y="36" width="112" height="24" rx="6" fill="#1e2744" stroke="#74c0fc"/>
+    <text x="324" y="52" text-anchor="middle" fill="#fff" font-size="11" font-family="PingFang SC,sans-serif">营销素材线</text>
+    <path d="M380 14 H392 V6 H64 V18" fill="none" stroke="#8ea2ff" stroke-dasharray="3 2"/>
+    <path d="M380 48 H404 V58 H64 V44" fill="none" stroke="#8ea2ff" stroke-dasharray="3 2"/>
+  </svg>
+</header>
+<nav>
+  <button type="button" data-page="gen">生成</button>
+  <button type="button" data-page="lib">素材库</button>
+  <button type="button" data-page="gift">礼物线</button>
+  <button type="button" data-page="mkt">营销素材线</button>
+</nav>
+<div class="note">礼物、营销素材和效果数据都是模拟的，没有连接真实的直播后台或广告账户。两条策略线各看各的数据，不会互相触发。</div>
+<div id="view"></div>
+<script>
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $ = s => document.querySelector(s);
+let CFG=null, PAGE="gen", FILTER={kind:"",market:"",status:""}, timer=null, loaded={};
+
+async function api(path){
+  const r=await fetch(path);
+  const j=await r.json();
+  if(!r.ok) throw new Error(j.error||r.status);
+  return j;
+}
+function pageFromHash(){
+  const h=(location.hash||"#gen").slice(1);
+  return ["gen","lib","gift","mkt"].includes(h)?h:"gen";
+}
+function nav(){
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on", b.dataset.page===PAGE));
+}
+function go(page, frame){
+  PAGE=page;
+  if(location.hash!=="#"+page) history.replaceState(null,"","#"+page);
+  nav();
+  render(frame);
+}
+
+function workCard(w){
+  const pill=w.line==="礼物"?"gift":"mkt";
+  const jump=w.line==="营销"
+    ? `<div class="meta"><button type="button" class="link" data-jump="workshop">到营销素材线的裂变工坊查看</button></div>`
+    : `<div class="meta">在下方生成区里处理</div>`;
+  return `<div class="work"><span class="pill ${pill}">${esc(w.label)}</span>${w.card_type?`<span class="pill plain">${esc(w.card_type)}</span>`:""}
+    <div><b>${esc(w.title)}</b></div>
+    <div class="meta">${esc(w.id)} · ${esc(w.status)}${w.at?" · "+esc(w.at):""}</div>${jump}</div>`;
+}
+
+async function renderInbox(box){
+  let data;
+  try{ data=await api("/api/inbox"); }
+  catch(e){ box.innerHTML=`<p class="warn">来源列表加载失败：${esc(e.message)}</p>`; return; }
+  const gifts=data.items.filter(x=>x.line==="礼物");
+  const mkts=data.items.filter(x=>x.line==="营销");
+  const warn=(data.warnings||[]).map(w=>`<p class="warn">${esc(w)}</p>`).join("");
+  const lead=`<p class="meta" style="margin:0 0 8px">下方就是统一的提需、出图和审核。礼物建议卡提过来的任务，会标成「来自礼物建议卡」。营销线这一版仍用自己的裂变工坊出图；带建议卡的作业标成「来自营销建议卡」。</p>`;
+  box.innerHTML=`${lead}${warn}<div class="cols">
+    <div class="card"><h3>礼物任务 <span class="meta">${gifts.length}</span></h3>
+      ${gifts.length?gifts.map(workCard).join(""):`<div class="meta">还没有任务。可以在下方直接提需，或到礼物线把建议卡一键提过来。</div>`}
+    </div>
+    <div class="card"><h3>营销裂变作业 <span class="meta">${mkts.length}</span></h3>
+      ${mkts.length?mkts.map(workCard).join(""):`<div class="meta">还没有裂变作业。营销建议仍在营销素材线自己的裂变工坊里出图，做完会出现在这里，并标成「来自营销建议卡」。</div>`}
+    </div></div>`;
+}
+
+function framePage(title, src, withInbox){
+  const view=$("#view");
+  view.innerHTML=`<div class="page">${withInbox?'<div class="inbox" id="inbox"></div>':""}<iframe title="${esc(title)}" src="${esc(src)}"></iframe></div>`;
+  clearInterval(timer);
+  if(withInbox){
+    const box=view.querySelector("#inbox");
+    renderInbox(box);
+    timer=setInterval(()=>{ if(PAGE==="gen"){ const b=document.querySelector("#inbox"); if(b) renderInbox(b); } }, 8000);
+  }
+}
+
+async function renderLibrary(){
+  clearInterval(timer);
+  const q=new URLSearchParams();
+  if(FILTER.kind) q.set("kind", FILTER.kind);
+  if(FILTER.market) q.set("market", FILTER.market);
+  if(FILTER.status) q.set("status", FILTER.status);
+  const view=$("#view");
+  view.innerHTML=`<div class="lib"><div class="meta">加载中…</div></div>`;
+  let data;
+  try{ data=await api("/api/library"+(q.toString()?"?"+q:"")); }
+  catch(e){ view.innerHTML=`<div class="lib"><p class="warn">${esc(e.message)}</p></div>`; return; }
+  const kinds=["","礼物","营销"];
+  const markets=["","SA","AE"];
+  const statuses=data.statuses||[];
+  const marketLabel=m=>m===""?"全部市场":(m==="SA"?"沙特":"阿联酋");
+  const rows=data.items.map(x=>`<tr>
+    <td>${x.thumb?`<img class="thumb" alt="" src="${esc(x.thumb)}">`:`<div class="ph ${x.kind==="礼物"?"g":"m"}">${x.kind==="礼物"?"礼":"营"}</div>`}</td>
+    <td>${esc(x.id)}</td>
+    <td><span class="pill ${x.kind==="礼物"?"gift":"mkt"}">${esc(x.kind)}</span></td>
+    <td>${esc(x.name)}</td>
+    <td>${esc(x.market)}</td>
+    <td>${esc(x.status)}</td>
+    <td>${x.suggestion_id?esc(x.suggestion_id):`<span class="meta">—</span>`}</td>
+  </tr>`).join("");
+  const totals=data.totals||{};
+  const warn=(data.warnings||[]).map(w=>`<p class="warn">${esc(w)}</p>`).join("");
+  view.innerHTML=`<div class="lib">
+    <div class="card" style="margin-bottom:12px">
+      <b>统一素材库</b>
+      <span class="meta">只读汇总，没有另建一份库。礼物 ${totals["礼物"]==null?"未连接":totals["礼物"]} 条，营销 ${totals["营销"]==null?"未连接":totals["营销"]} 条。当前筛选 ${data.matched} 条。</span>
+      ${warn}
+      <div class="filters">
+        <label>类型 <select id="f-kind">${kinds.map(v=>`<option value="${v}" ${v===FILTER.kind?"selected":""}>${v||"全部"}</option>`).join("")}</select></label>
+        <label>市场 <select id="f-market">${markets.map(v=>`<option value="${v}" ${v===FILTER.market?"selected":""}>${marketLabel(v)}</option>`).join("")}</select></label>
+        <label>状态 <select id="f-status"><option value="" ${FILTER.status?"":"selected"}>全部状态</option>${statuses.map(v=>`<option value="${esc(v)}" ${v===FILTER.status?"selected":""}>${esc(v)}</option>`).join("")}</select></label>
+      </div>
+    </div>
+    <div class="card" style="padding:0;overflow:auto;max-height:calc(100vh - 280px)">
+      <table>
+        <tr><th></th><th>编号</th><th>类型</th><th>名称</th><th>市场</th><th>状态</th><th>来源建议卡</th></tr>
+        ${rows || `<tr><td colspan="7" class="meta" style="padding:16px">这个筛选下没有素材。</td></tr>`}
+      </table>
+    </div>
+  </div>`;
+  const bind=(id,key)=>view.querySelector(id).onchange=e=>{ FILTER[key]=e.target.value; if(key!=="status") FILTER.status=""; renderLibrary(); };
+  bind("#f-kind","kind"); bind("#f-market","market"); bind("#f-status","status");
+}
+
+function render(frame){
+  if(!CFG){ $("#view").innerHTML=`<div class="lib"><p class="warn">配置没加载出来。</p></div>`; return; }
+  if(PAGE==="lib") return renderLibrary();
+  const src = PAGE==="mkt" && frame==="workshop" ? CFG.frames.workshop : CFG.frames[PAGE];
+  const key={gen:"生成",gift:"礼物线",mkt:"营销素材线"}[PAGE];
+  if(loaded[PAGE]===src && $("#view iframe") && PAGE!=="gen") return;
+  loaded[PAGE]=src;
+  if(PAGE==="gen"){
+    framePage("生成", CFG.frames.gen, true);
+    return;
+  }
+  framePage(key, src, false);
+}
+
+$("#view").addEventListener("click", e=>{
+  const b=e.target.closest("[data-jump]");
+  if(!b) return;
+  go("mkt", b.dataset.jump);
+});
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>go(b.dataset.page));
+window.addEventListener("hashchange", ()=>{ const p=pageFromHash(); if(p!==PAGE) go(p); });
+
+(async()=>{
+  try{ CFG=await api("/api/config"); }
+  catch(e){ $("#view").innerHTML=`<div class="lib"><p class="warn">中台配置加载失败：${esc(e.message)}</p></div>`; return; }
+  PAGE=pageFromHash();
+  nav();
+  render();
+})();
+</script>
+</body>
+</html>

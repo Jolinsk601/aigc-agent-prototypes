@@ -74,7 +74,8 @@ def list_tasks():
                 t = load(name[:-5])
             except Exception:
                 continue
-            out.append({k: t.get(k) for k in ("id", "request", "status", "waiting_for", "created_at", "updated_at", "gift_name")})
+            out.append({k: t.get(k) for k in ("id", "request", "status", "waiting_for", "created_at", "updated_at", "gift_name",
+                                       "source")})
     return sorted(out, key=lambda x: x["created_at"], reverse=True)
 
 
@@ -229,6 +230,11 @@ def run_planning(tid, feedback=None):
     eid, t = update(tid, begin)
     prev = t.get("plan")
     user = "运营需求：" + t["request"]
+    if t.get("source"):
+        src = t["source"]
+        p = {k: v for k, v in src["params"].items() if v not in (None, "", []) and k != "changed"}
+        user += ("\n\n这条需求来自礼物运营的 AI 建议卡（%s，类型：%s）。参数：%s\n证据摘要，仅作参考：%s"
+                 % (src["suggestion_id"], src["type"], json.dumps(p, ensure_ascii=False), src["evidence"]))
     if feedback and prev:
         user += ("\n\n运营对上一轮不满意，反馈：%s\n上一轮的方向：%s\n请按反馈调整创意方向（可以保留反馈里认可的部分）。"
                  % (feedback, "；".join(v["name"] + "：" + v["idea"] for v in prev.get("variants", []))))
@@ -642,7 +648,16 @@ def _scheduler():
 
 # ---------- 入口 ----------
 
-def create_task(request):
+def _clean_source(source):
+    """礼物策略线（giftops-mvp）的建议卡来源：只留下这几个字段，证据只给规划时参考。"""
+    if not isinstance(source, dict) or not source.get("suggestion_id"):
+        return None
+    return {"suggestion_id": str(source["suggestion_id"])[:40], "type": str(source.get("type") or "")[:20],
+            "params": source.get("params") if isinstance(source.get("params"), dict) else {},
+            "evidence": str(source.get("evidence") or "")[:600], "edited": bool(source.get("edited"))}
+
+
+def create_task(request, source=None):
     request = (request or "").strip()
     if not request:
         raise ValueError("需求不能为空")
@@ -652,8 +667,11 @@ def create_task(request):
     t = {"id": tid, "request": request, "created_at": _ts(), "status": "running", "waiting_for": None,
          "round": 0, "plan": None, "variants": [], "picked": None, "gift_id": None, "gift_name": None,
          "schedule": {}, "cost": {"spent": 0.0, "estimate_round": 0.0}, "events": [], "human_actions": []}
+    src = _clean_source(source)
+    if src:
+        t["source"] = src
     with _lock(tid):
-        _event(t, "human", "运营提需", request)
+        _event(t, "human", "运营提需（来自礼物建议卡 %s）" % src["suggestion_id"] if src else "运营提需", request)
         _save(t)
     _spawn(run_planning, tid)
     return tid

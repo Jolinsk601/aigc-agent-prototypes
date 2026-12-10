@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<script>if(/[?&]embed=1(?:&|$)/.test(location.search))document.documentElement.classList.add("embed")</script>
+<title>礼物归因与 AI 策略 · 原型</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#f7f6fa;--card:#fff;--ink:#1f1d2b;--mute:#6f6a80;--line:#e7e4ee;--pri:#8e44ad;--ok:#2b8a3e;--warn:#e67700;--bad:#c92a2a;--gold:#b8860b}
+*{box-sizing:border-box}body{margin:0;font:14px/1.55 -apple-system,"PingFang SC","Helvetica Neue",sans-serif;background:var(--bg);color:var(--ink)}
+header{background:#2a1838;color:#fff;padding:14px 24px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+header h1{font-size:17px;margin:0;font-weight:600}header .sub{color:#cdb8dd;font-size:12px}
+nav{display:flex;gap:4px;padding:0 24px;background:#2a1838}
+nav button{background:none;border:0;color:#cdb8dd;padding:10px 14px;font-size:14px;cursor:pointer;border-bottom:3px solid transparent}
+nav button.on{color:#fff;border-color:#e599f7}
+main{padding:20px 24px;max-width:1360px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.card h2{font-size:15px;margin:0 0 10px}.card h3{font-size:14px;margin:12px 0 6px}
+.row{display:flex;gap:16px;flex-wrap:wrap}.row>.card{flex:1;min-width:300px}
+.mute{color:var(--mute);font-size:12px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--mute);font-weight:500;background:#fbfafd}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}td.nw{white-space:nowrap}
+.btn{background:var(--pri);color:#fff;border:0;border-radius:6px;padding:7px 14px;cursor:pointer;font-size:13px}
+.btn.ghost{background:#fff;color:var(--pri);border:1px solid var(--pri)}.btn.gray{background:#868e96}.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{padding:4px 10px;font-size:12px}
+.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;background:#f0edf5;color:#40384f;margin:1px 2px}
+.pill.ok{background:#e6fcf5;color:var(--ok)}.pill.warn{background:#fff4e6;color:var(--warn)}.pill.bad{background:#fff5f5;color:var(--bad)}.pill.pri{background:#f8f0fc;color:var(--pri)}.pill.gray{background:#f1f3f5;color:#868e96}
+.kpi{display:flex;gap:16px;flex-wrap:wrap}.kpi>div{flex:1;min-width:170px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px}
+.kpi b{display:block;font-size:24px;margin-top:4px}.kpi .t{font-size:12px;color:var(--mute)}
+select,input[type=text],textarea{border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:13px;font-family:inherit}
+textarea{width:100%}
+.idx{font-variant-numeric:tabular-nums;font-weight:600}.up{color:var(--ok)}.down{color:var(--bad)}
+.bar{height:6px;background:#f0edf5;border-radius:3px;position:relative;width:48px;display:inline-block;vertical-align:middle;margin-left:6px}
+.bar i{position:absolute;top:0;bottom:0;background:var(--pri);border-radius:3px}.bar b{position:absolute;top:-3px;bottom:-3px;width:1px;background:#adb5bd;left:50%}
+.sug{border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px;background:#fff}
+.sug .hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sug .hd b{font-size:15px}
+.sug ul{margin:6px 0 6px 18px;padding:0}.sug details{margin-top:6px}.sug pre{white-space:pre-wrap;background:#faf9fc;padding:8px;border-radius:6px;font-size:12px;max-height:280px;overflow:auto}
+.flex{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.toast{position:fixed;right:20px;bottom:20px;background:#212529;color:#fff;padding:10px 16px;border-radius:8px;opacity:0;transition:.3s;max-width:440px;z-index:9}
+.toast.on{opacity:.95}
+.heat td{text-align:center;min-width:86px}.heat td.c{border:1px solid #fff;border-radius:4px}
+.flow{font-size:12px;color:var(--mute);margin-top:6px}
+.line{border-left:3px solid var(--pri);padding:6px 10px;background:#fbf7fd;margin-bottom:12px;font-size:13px}
+.task{background:#f8f0fc;border-radius:6px;padding:6px 10px;margin-top:8px;font-size:12px}
+html.embed header{display:none}
+</style>
+</head>
+<body>
+<header><h1>礼物归因与 AI 策略</h1><span class="sub">AIGC 中台 V2.2 · 礼物运营策略线原型 · 数据为模拟</span><span class="sub" id="asof"></span></header>
+<nav id="nav"></nav>
+<main id="main"></main>
+<div class="toast" id="toast"></div>
+<script>
+const TABS=[["import","① 礼物日报导入"],["dash","② 礼物看板"],["sug","③ 礼物建议"],["kpi","验收指标"]];
+let META=null,TAB="import",SUGF="待处理",DQ={days:14,market:""};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pct=(x,d=1)=>x==null?"—":(x*100).toFixed(d)+"%";
+const num=(x,d=0)=>x==null?"—":Number(x).toLocaleString("en-US",{maximumFractionDigits:d,minimumFractionDigits:d});
+function idx(x){if(x==null)return '<span class="mute">—</span>';const c=Math.abs(x-1)<0.03?"":x>1?"up":"down";return `<span class="idx ${c}">${x.toFixed(2)}</span>`}
+function ibar(x){if(x==null)return"";const w=Math.min(x,2)/2*100;return `<span class="bar"><b></b><i style="width:${w}%;background:${x>=1?"var(--ok)":"#e599a5"}"></i></span>`}
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),4000)}
+async function api(p,body){const r=await fetch(p,body===undefined?{}:{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j}
+function nav(){$("#nav").innerHTML=TABS.map(([k,l])=>`<button class="${k==TAB?"on":""}" onclick="go('${k}')">${l}</button>`).join("")}
+function go(k){TAB=k;nav();render()}
+const MK=m=>(m||"").split(",").map(x=>META.markets[x]||x).join("、");
+const LINE='<div class="line">这是<b>礼物运营策略线</b>：只用 App 后台的礼物日报，只给礼物本身的建议（题材、风格、价位档、场景、特效、面板展示、上下架），只回填礼物生产 Agent。和投放 / 营销素材那条线分开，不共用数据、不互相触发、不互相引用。不给价格建议。</div>';
+
+async function render(){
+  const m=$("#main");m.innerHTML='<div class="mute">加载中…</div>';
+  try{await ({import:rImport,dash:rDash,sug:rSug,kpi:rKpi})[TAB](m)}catch(e){m.innerHTML=`<div class="card"><b class="down">出错了：</b>${esc(e.message)}</div>`}
+}
+
+/* ---------- ① 导入 ---------- */
+async function rImport(m){
+  const logs=await api("/api/imports");
+  m.innerHTML=LINE+`
+  <div class="card"><h2>导入礼物日报</h2>
+    <div class="mute">App 后台导出的礼物日报 CSV，一行 = 一天 × 一个礼物 × 一个市场。只要汇总数，不要用户 / 主播级数据。中英文列名都能自动识别；同一“日期+礼物+市场”重复导入会覆盖，不会累加。</div>
+    <h3>演示样例（模拟数据）</h3>
+    <div class="flex">${META.samples.map(s=>`<button class="btn ghost sm" onclick="imp('${esc(s)}')">导入 ${esc(s)}</button> <a class="mute" href="/samples/${encodeURIComponent(s)}" target="_blank">看原文</a>`).join(" ")}
+    <button class="btn sm" onclick="impAll()">全部导入</button></div>
+    <h3>上传自己的 CSV</h3>
+    <div class="flex"><input type="file" id="f" accept=".csv"><button class="btn sm" onclick="upload()">上传导入</button></div>
+  </div>
+  <div id="impres"></div>
+  <div class="card"><h2>导入记录</h2>${logs.length?`<table><tr><th>时间</th><th>文件</th><th class="n">行数</th><th class="n">成功</th><th class="n">异常</th><th class="n">流水对不上</th><th class="n">未匹配</th><th class="n">流水覆盖率</th><th>列映射</th></tr>
+  ${logs.map(l=>`<tr><td>${esc(l.created_at.replace("T"," "))}</td><td>${esc(l.file_name)}</td>
+  <td class="n">${l.rows_total}</td><td class="n">${l.rows_ok}</td><td class="n ${l.rows_bad?"down":""}">${l.rows_bad}</td><td class="n ${l.rows_flagged?"down":""}">${l.rows_flagged}</td><td class="n">${l.rows_unmatched}</td>
+  <td class="n">${l.diamonds_total?pct(l.diamonds_matched/l.diamonds_total,2):"—"}</td><td class="mute">${Object.entries(l.mapping).map(([k,v])=>`${k}←${esc(v)}`).join("，")}</td></tr>`).join("")}</table>`:'<div class="mute">还没有导入过。先点上面的“全部导入”。</div>'}</div>`;
+}
+function showImp(rs){
+  $("#impres").innerHTML=rs.map(r=>`<div class="card"><h2>${esc(r.file)}</h2>
+   <div class="kpi"><div><span class="t">成功入库</span><b>${r.rows_ok} 行</b></div><div><span class="t">异常跳过</span><b class="${r.rows_bad?"down":""}">${r.rows_bad} 行</b></div>
+   <div><span class="t">流水对不上（已入库，标红）</span><b class="${r.rows_flagged?"down":""}">${r.rows_flagged} 行</b></div>
+   <div><span class="t">未匹配礼物编号</span><b>${r.rows_unmatched} 行</b></div><div><span class="t">流水覆盖率（目标 ≥95%）</span><b class="${r.coverage>=.95?"up":"down"}">${pct(r.coverage,2)}</b></div></div>
+   <h3>识别出的列</h3><div>${Object.entries(r.mapping).map(([k,v])=>`<span class="pill">${k} ← ${esc(v)}</span>`).join("")}</div>
+   ${r.problems.length?`<h3>问题</h3><ul>${r.problems.map(p=>`<li>${esc(p)}</li>`).join("")}</ul>`:""}
+   ${r.flags.length?`<h3>流水核对</h3><ul>${r.flags.map(p=>`<li class="down">${esc(p)}</li>`).join("")}</ul>`:""}
+   ${r.unmatched.length?`<h3>未匹配的礼物编号（按流水排序，可手动关联）</h3><table><tr><th>原始编号</th><th class="n">行数</th><th class="n">流水（钻）</th><th class="n">占比</th><th>原因</th><th>手动关联</th></tr>
+   ${r.unmatched.map((u,i)=>`<tr><td>${esc(u.raw_id)}</td><td class="n">${u.rows}</td><td class="n">${num(u.diamonds)}</td><td class="n">${pct(u.share,2)}</td><td class="mute">${esc(u.reason)}</td>
+   <td><input type="text" id="lk${r.import_id}${i}" placeholder="GIFT_YYYYMMDD_NNNN" size="22"> <button class="btn sm ghost" onclick='link(${JSON.stringify(u.raw_id)},"lk${r.import_id}${i}")'>关联</button></td></tr>`).join("")}</table>`:""}
+  </div>`).join("");
+}
+async function imp(s){const r=await api("/api/import",{sample:s});r.file=s;await rImport($("#main"));showImp([r]);refreshAsof()}
+async function impAll(){const out=[];for(const s of META.samples){const r=await api("/api/import",{sample:s});r.file=s;out.push(r)}await rImport($("#main"));showImp(out);refreshAsof();toast("已导入 "+out.length+" 份日报")}
+async function upload(){const f=$("#f").files[0];if(!f)return toast("先选文件");const t=await f.text();try{const r=await api("/api/import",{file_name:f.name,content:t});r.file=f.name;await rImport($("#main"));showImp([r]);refreshAsof()}catch(e){toast("导入失败："+e.message)}}
+async function link(raw,id){const v=document.getElementById(id).value.trim();try{const r=await api("/api/import/link",{raw_id:raw,gift_id:v});toast(`已关联 ${r.rows} 行`)}catch(e){toast(e.message)}}
+
+/* ---------- ② 看板 ---------- */
+async function rDash(m){
+  const q=`/api/dashboard?days=${DQ.days}&market=${DQ.market}`;const d=await api(q);
+  if(d.empty){m.innerHTML=LINE+'<div class="card mute">还没有数据，先到“① 礼物日报导入”导入。</div>';return}
+  const sel=`<div class="card flex">窗口 <select onchange="DQ.days=+this.value;render()">${[7,14,30].map(x=>`<option ${x==DQ.days?"selected":""} value="${x}">近 ${x} 天</option>`).join("")}</select>
+   市场 <select onchange="DQ.market=this.value;render()"><option value="">全部</option>${Object.entries(META.markets).map(([k,v])=>`<option value="${k}" ${k==DQ.market?"selected":""}>${v}</option>`).join("")}</select>
+   <span class="mute">${d.window[0]} ~ ${d.window[1]}。所有比率先求和再相除；活动日和上架 1–${d.new_days} 天新品期不进主统计；指数 = 本礼物 ÷ 同“价位档 × 市场”平均，1.32 表示高 32%。流水覆盖率 ${pct(d.coverage.rate,2)}</span></div>`;
+  const base=`<div class="card"><h2>同组基准（价位档 × 市场）</h2><table><tr><th>市场</th><th>价位档</th><th class="n">面板转化率</th><th class="n">人均送出</th><th class="n">7 日复送率</th><th class="n">日均流水（钻）</th><th class="n">达标礼物</th></tr>
+   ${d.baselines.map(b=>`<tr><td>${META.markets[b.market]}</td><td>${b.tier} <span class="mute">${b.tier_range}</span></td><td class="n">${pct(b.conv,2)}</td><td class="n">${num(b.sps,2)}</td><td class="n">${pct(b.repeat)}</td><td class="n">${num(b.daily_rev)}</td><td class="n">${b.n}</td></tr>`).join("")}</table></div>`;
+  const STC=s=>s=="新品期"?"pri":s=="观察中"?"gray":s.startsWith("正常（")?"warn":"ok";
+  const gifts=`<div class="card"><h2>在架礼物（${d.gifts.length}）</h2><div style="max-height:520px;overflow:auto"><table><tr><th>礼物</th><th>市场</th><th>价位档</th><th>标签</th><th>状态</th><th class="n">面板转化率</th><th class="n">人均送出</th><th class="n">7 日复送率</th><th class="n">日均流水</th><th class="n">流水指数</th><th>面板位置</th></tr>
+   ${d.gifts.map(g=>`<tr><td><b>${esc(g.name)}</b><div class="mute">${g.gift_id} · ${num(g.price)} 钻 · 上架 ${g.age} 天</div></td><td class="nw">${META.markets[g.market]}</td><td class="nw">${g.tier}</td>
+   <td>${["theme","style","scene","fx_level"].map(k=>`<span class="pill">${esc(g.tags[k])}</span>`).join("")}</td><td><span class="pill ${STC(g.status)}">${esc(g.status)}</span></td>
+   <td class="n">${pct(g.conv,2)} ${idx(g.conv_idx)}</td><td class="n">${num(g.sps,2)}</td><td class="n">${g.repeat==null?'<span class="mute" title="送礼人数不足 50">样本少</span>':pct(g.repeat)} ${idx(g.repeat_idx)}</td><td class="n">${num(g.daily_rev)}</td><td class="n">${idx(g.rev_idx)}</td><td class="mute">${esc(g.slot||"")}</td></tr>`).join("")}</table></div></div>`;
+  const dims=["theme","style","scene","fx_level"];
+  const tags=`<div class="card"><h2>标签排行（按流水指数）</h2><div class="mute">只算达标礼物；少于 2 个达标礼物的标签不进排行（灰色）。期望值按每个礼物所在组的基准算，所以不同价位档可以放在一起比。</div><div class="row" style="margin-top:8px">
+   ${dims.map(dm=>`<div style="flex:1;min-width:240px"><h3>${META.taxonomy[dm].label}</h3><table>${d.tags.filter(t=>t.dim==dm).sort((a,b)=>(b.ranked-a.ranked)||((b.rev_idx||0)-(a.rev_idx||0))).map(t=>`<tr class="${t.ranked?"":"mute"}"><td>${esc(t.value)} <span class="mute">${t.gift_count} 个</span></td><td class="n" style="width:110px">${idx(t.rev_idx)}${ibar(t.rev_idx)}</td></tr>`).join("")}</table></div>`).join("")}</div></div>`;
+  const cell=(tier,th)=>{const c=d.cover.find(x=>x.tier==tier&&x.theme==th);if(!c)return `<td class="c" style="background:#fff5f5"><span class="down">空</span></td>`;
+    const v=c.rev_idx;const bg=v==null?"#f1f3f5":v>=1?`rgba(43,138,62,${Math.min(.12+(v-1)*.5,.6)})`:`rgba(201,42,42,${Math.min(.1+(1-v)*.5,.45)})`;
+    return `<td class="c" style="background:${bg}"><b>${c.count}</b> 个<div class="mute">${v==null?"未达标":"指数 "+v.toFixed(2)}</div></td>`};
+  const heat=`<div class="card"><h2>货架覆盖（价位档 × 题材）</h2><div class="mute">格子 = 在架礼物数和该格流水指数；红色“空”= 这个价位档没有这个题材，“礼物建议”会结合相邻档的表现判断要不要补。</div>
+   <table class="heat" style="margin-top:8px"><tr><th></th>${d.themes.map(t=>`<th style="text-align:center">${t}</th>`).join("")}</tr>${d.tiers.map(tr=>`<tr><th>${tr}</th>${d.themes.map(th=>cell(tr,th)).join("")}</tr>`).join("")}</table></div>`;
+  m.innerHTML=LINE+sel+heat+quadSvg(d.quadrants)+gifts+tags+base;
+}
+function quadSvg(qs){
+  const W=1240,H=420,P=44,X=v=>P+(Math.min(Math.max(v,0.3),1.9)-0.3)/1.6*(W-2*P),Y=v=>H-P-(Math.min(Math.max(v,0.3),2.1)-0.3)/1.8*(H-2*P);
+  const COL={"入门":"#4dabf7","中档":"#9775fa","高档":"#f783ac","豪华":"#fab005"};
+  const lab={"常青款":[1.6,1.95],"尝鲜款":[1.6,0.4],"小众忠实款":[0.45,1.95],"待下架":[0.45,0.4]};
+  return `<div class="card"><h2>四象限（组内按中位数切）</h2><div class="mute">横轴：面板转化率 ÷ 组中位数（吸引力）；纵轴：7 日复送率 ÷ 组中位数（粘性）。每个点 = 一个礼物在一个市场；只画送礼人数 ≥50 的礼物，只给离中心远的点写名字（鼠标悬停看全部）。</div>
+  <svg width="${W}" height="${H}" style="max-width:100%">
+   <line x1="${X(1)}" y1="${P/2}" x2="${X(1)}" y2="${H-P}" stroke="#ced4da" stroke-dasharray="4"/><line x1="${P}" y1="${Y(1)}" x2="${W-P/2}" y2="${Y(1)}" stroke="#ced4da" stroke-dasharray="4"/>
+   ${Object.entries(lab).map(([k,[x,y]])=>`<text x="${X(x)}" y="${Y(y)}" fill="#adb5bd" font-size="13" text-anchor="middle">${k}</text>`).join("")}
+   ${(()=>{const seen={};return qs.map(q=>{const lb=(Math.abs(q.x-1)>.3||Math.abs(q.y-1)>.3)&&!seen[q.name];if(lb)seen[q.name]=1;return [q,lb]})})().map(([q,lb])=>`<g><circle cx="${X(q.x)}" cy="${Y(q.y)}" r="6" fill="${COL[q.tier]}" fill-opacity=".8"><title>${esc(q.name)} · ${META.markets[q.market]} · ${q.tier} · ${q.quadrant}\n转化 ${q.x.toFixed(2)}× · 复送 ${q.y.toFixed(2)}×</title></circle>
+     ${lb?`<text x="${X(q.x)+9}" y="${Y(q.y)+4}" font-size="12" fill="#495057">${esc(q.name)}</text>`:""}</g>`).join("")}
+   <text x="${W/2}" y="${H-10}" font-size="12" fill="#868e96" text-anchor="middle">面板转化率 ÷ 组中位数 →</text><text x="12" y="${H/2}" font-size="12" fill="#868e96" transform="rotate(-90 12 ${H/2})" text-anchor="middle">7 日复送率 ÷ 组中位数 →</text>
+  </svg><div class="mute">${Object.entries(COL).map(([k,c])=>`<span style="color:${c}">●</span> ${k}`).join("　")}</div></div>`;
+}
+
+/* ---------- ③ 礼物建议 ---------- */
+const TYPEC={"衰退改版":"bad","货架缺口":"pri","节日备货":"warn","尝鲜款增强":"ok","展示优化":"gray","下架预警":"bad"};
+async function rSug(m){
+  const all=await api("/api/suggestions");
+  const f=s=>SUGF=="全部"||s.status==SUGF;
+  const list=all.filter(f);
+  m.innerHTML=LINE+`<div class="card flex"><button class="btn" id="scanb" onclick="scan()">立即扫描</button>
+   <span class="mute">规则引擎判断要不要出卡并算好全部数字；${META.llm?"DeepSeek":"模板（未配置大模型密钥）"}只负责写成建议卡和一句话提需，写完再核对数字和用词，不通过就重写一次，还不行用模板。同一张卡 14 天内只出一次。AI 不改礼物后台。</span></div>
+   <div class="flex" style="margin-bottom:12px">${["待处理","已采纳","已提需","已忽略","全部"].map(k=>`<button class="btn sm ${SUGF==k?"":"ghost"}" onclick="SUGF='${k}';render()">${k}（${all.filter(s=>k=="全部"||s.status==k).length}）</button>`).join("")}</div>
+   ${list.length?list.map(sugCard).join(""):'<div class="card mute">这里没有建议卡。'+(all.length?"":"导入数据后点“立即扫描”。")+'</div>'}`;
+  list.filter(s=>s.task_id).forEach(s=>loadTask(s.suggestion_id,s.task_id));
+}
+const PL={theme:"题材",style:"风格",price_tier:"价位档",scene:"场景",fx_level:"特效",markets:"市场",launch_at:"上架时间",parent_name:"参考礼物",holiday:"节日"};
+function sugCard(s){
+  const p=s.final_params||s.prefill;const id=s.suggestion_id;
+  const pre=p?`<div class="flow">提需参数：${Object.keys(PL).filter(k=>p[k]&&(!Array.isArray(p[k])||p[k].length)).map(k=>`<span class="pill ${(p.changed||[]).includes(k)?"warn":""}">${PL[k]}：${esc(k=="markets"?MK(p[k].join(",")):p[k])}</span>`).join("")}${p.price_diamonds?`<span class="pill">沿用原价 ${num(p.price_diamonds)} 钻</span>`:'<span class="pill gray">具体钻石价由运营定</span>'}</div>`:"";
+  let act="";
+  if(s.status=="待处理"||s.status=="已采纳"){
+    act=s.actionable?`<div style="margin-top:8px"><div class="mute">一句话提需（可改，改过会记录）</div><textarea id="rq${id}" rows="2">${esc(s.request)}</textarea>
+      <div class="flex" style="margin-top:6px"><button class="btn sm" onclick="submitSug('${id}')">一键提需给礼物生产 Agent</button>${s.status=="待处理"?`<button class="btn sm ghost" onclick="adopt('${id}')">先采纳，稍后提需</button>`:'<span class="pill ok">已采纳</span>'}
+      ${s.status=="待处理"?igSel(id):""}</div></div>`
+      :`<div class="flex" style="margin-top:8px"><span class="mute">只提示，不生成需求：面板位置、缩略图和下架都由礼物运营在后台人工操作。</span>${igSel(id)}</div>`;
+  }else if(s.status=="已提需"){
+    act=`<div class="task" id="tk${id}">已提需给礼物生产 Agent · 任务 ${esc(s.task_id)} · 读取状态中…</div><div class="mute" style="margin-top:4px">提需内容：${esc(s.final_request)}${s.final_request!=s.request?' <span class="pill warn">运营改过</span>':""}</div>`;
+  }else act=`<div class="mute" style="margin-top:8px">已忽略：${esc(s.ignore_reason)}</div>`;
+  return `<div class="sug"><div class="hd"><span class="pill ${TYPEC[s.type]||""}">${s.type}</span><b>${esc(s.title)}</b><span class="mute">${id} · ${MK(s.market)} · 数据截至 ${s.as_of}</span></div>
+   <p style="margin:6px 0">${esc(s.summary)}</p><ul>${(s.reasons||[]).map(r=>`<li>${esc(r)}</li>`).join("")}</ul>${pre}${act}
+   <details><summary class="mute">证据（规则引擎原始结果）· 文案由 ${esc(s.writer)}</summary><pre>${esc(JSON.stringify(s.facts,null,2))}</pre></details></div>`;
+}
+const igSel=id=>`<select id="ig${id}"><option value="">忽略原因…</option><option>数据不可信</option><option>业务已知</option><option>时机不对</option><option>其他</option></select> <button class="btn sm gray" onclick="ignore('${id}')">忽略</button>`;
+const TST={running:"执行中",waiting:"等人处理",scheduled:"已排期",done:"已上架",failed:"失败",interrupted:"已中断"},TWT={pick:"等选稿",review:"等复审",schedule:"等确认上架时间",budget:"等预算确认"};
+async function loadTask(sid,tid){const el=document.getElementById("tk"+sid);if(!el)return;try{const t=await api("/api/agent_task/"+tid);
+  el.innerHTML=t.error?`<span class="down">${esc(t.error)}</span>`:`已提需给礼物生产 Agent · 任务 <a href="${esc(META.gift_agent_url)}" target="_blank">${esc(tid)}</a> · ${esc(TST[t.status]||t.status)}${t.waiting_for?"："+esc(TWT[t.waiting_for]||t.waiting_for):""}${t.gift_name?" · 礼物名「"+esc(t.gift_name)+"」":""}${t.source?" · 任务里已带上建议卡编号和证据":""}`}catch(e){el.textContent=e.message}}
+async function scan(){const b=$("#scanb");b.disabled=true;b.textContent="扫描中…（大模型写卡约 10–20 秒）";try{const r=await api("/api/scan",{});toast(r.error||`规则命中 ${r.rules_hit} 条，新增 ${r.new_cards} 张卡，${r.skipped_existing} 张 14 天内出过（${r.secs}s）`)}catch(e){toast(e.message)}SUGF="待处理";render()}
+async function adopt(id){try{await api(`/api/suggestions/${id}/adopt`,{});toast("已采纳");render()}catch(e){toast(e.message)}}
+async function ignore(id){const r=$("#ig"+id).value;if(!r)return toast("请先选忽略原因");await api(`/api/suggestions/${id}/ignore`,{reason:r});toast("已忽略");render()}
+async function submitSug(id){const rq=$("#rq"+id).value.trim();try{const s=await api(`/api/suggestions/${id}/submit`,{request:rq});toast("已提需，礼物生产 Agent 任务 "+s.task_id);SUGF="已提需";render()}catch(e){toast(e.message)}}
+
+/* ---------- 验收指标 ---------- */
+async function rKpi(m){
+  const k=await api("/api/kpis");const T=k.targets,[lo,hi]=k.effect_window;
+  const ok=(v,t)=>v==null?"":v>=t?"up":"down";
+  m.innerHTML=LINE+`<div class="kpi">
+   <div><span class="t">礼物流水覆盖率（目标 ≥${pct(T.coverage,0)}）</span><b class="${ok(k.coverage.rate,T.coverage)}">${pct(k.coverage.rate,2)}</b></div>
+   <div><span class="t">建议采纳率（目标 ≥${pct(T.adoption_rate,0)}）</span><b class="${ok(k.adoption_rate,T.adoption_rate)}">${pct(k.adoption_rate)}</b><span class="mute">（已采纳 + 已提需）÷ 可提需的卡 = ${k.adopted} / ${k.actionable_shown}</span></div>
+   <div><span class="t">已提需给礼物生产 Agent</span><b>${k.submitted}</b></div>
+   <div><span class="t">已忽略</span><b>${k.ignored}</b><span class="mute">${Object.entries(k.ignore_reasons).map(([a,b])=>a+" "+b).join("，")||"—"}</span></div></div>
+  <div class="card" style="margin-top:16px"><div class="flex"><h2 style="margin:0">上架后效果</h2><button class="btn sm" onclick="simLaunch()">模拟“已提需”的礼物上架后 15 天</button></div>
+   <div class="mute" style="margin-top:6px">效果只看上架后第 ${lo}–${hi} 天的日均流水指数（目标 ≥${T.effect_idx}）。第 1–${k.new_days} 天是新品期，有尝鲜流量，单列出来但<b>不算效果</b>。对照 = 同期同“价位档 × 市场”上架、不是建议触发的新礼物。基准 = 数据截止日前 14 天同组平均。衰退改版另外和原礼物衰退前的日均流水比。上架后数据为模拟。</div>
+   ${k.effect.length?`<table style="margin-top:8px"><tr><th>建议卡</th><th>新礼物</th><th>市场</th><th>价位档</th><th class="n">第 1–${k.new_days} 天指数（新品期，不计）</th><th class="n">第 ${lo}–${hi} 天指数</th><th class="n">同期对照</th><th class="n">对照差</th><th class="n">vs 原礼物衰退前</th></tr>
+   ${k.effect.map(r=>`<tr><td><span class="pill ${TYPEC[r.type]||""}">${esc(r.type)}</span> <span class="mute">${esc(r.suggestion_id)}</span>${r.edited?' <span class="pill warn">运营改过</span>':""}</td><td>${esc(r.name)}<div class="mute">${r.gift_id}</div></td><td>${META.markets[r.market]}</td><td>${r.tier}</td>
+   <td class="n mute">${r.new.idx==null?"—":r.new.idx.toFixed(2)}</td><td class="n">${idx(r.eff.idx)} ${r.eff.idx!=null&&r.eff.idx>=T.effect_idx?'<span class="pill ok">达标</span>':r.eff.idx!=null?'<span class="pill bad">未达标</span>':""}<div class="mute">${r.eff.days} 天</div></td>
+   <td class="n">${r.control_idx==null?"—":r.control_idx.toFixed(2)}</td><td class="n">${r.eff.idx!=null&&r.control_idx!=null?idx(r.eff.idx/r.control_idx):"—"}</td><td class="n">${r.parent?`${pct(r.parent.ratio,0)}<div class="mute">原 ${num(r.parent.daily_rev)} 钻/天</div>`:"—"}</td></tr>`).join("")}</table>
+   ${effChart(k)}`:'<div class="mute" style="margin-top:8px">还没有效果数据：先在“③ 礼物建议”里一键提需，再点上面的模拟按钮。</div>'}
+  </div>
+  ${k.control.length?`<div class="card"><h2>同期对照礼物（非建议触发，模拟）</h2><table><tr><th>礼物</th><th>市场</th><th>价位档</th><th>标签</th><th class="n">第 1–${k.new_days} 天指数</th><th class="n">第 ${lo}–${hi} 天指数</th></tr>
+   ${k.control.map(r=>`<tr><td>${esc(r.name)} <span class="mute">${r.gift_id}</span></td><td>${META.markets[r.market]}</td><td>${r.tier}</td><td>${Object.values(r.tags).map(t=>`<span class="pill">${esc(t)}</span>`).join("")}</td><td class="n mute">${r.new.idx==null?"—":r.new.idx.toFixed(2)}</td><td class="n">${idx(r.eff.idx)}</td></tr>`).join("")}</table></div>`:""}`;
+}
+function effChart(k){
+  const rows=k.effect.filter(r=>r.eff.idx!=null);if(!rows.length)return"";
+  const W=900,bh=22,H=rows.length*(bh*2+10)+44,L=230,mx=Math.max(2,...rows.map(r=>Math.max(r.eff.idx,r.control_idx||0,r.new.idx||0)))*1.05,X=v=>L+v/mx*(W-L-60);
+  return `<svg width="${W}" height="${H}" style="max-width:100%;margin-top:12px">
+   <line x1="${X(1)}" y1="10" x2="${X(1)}" y2="${H-20}" stroke="#adb5bd" stroke-dasharray="3"/><text x="${X(1)}" y="${H-6}" font-size="11" fill="#868e96" text-anchor="middle">1.0 = 组平均</text>
+   <line x1="${X(k.targets.effect_idx)}" y1="10" x2="${X(k.targets.effect_idx)}" y2="${H-20}" stroke="#2b8a3e" stroke-dasharray="3"/><text x="${X(k.targets.effect_idx)}" y="9" font-size="11" fill="#2b8a3e" text-anchor="start"> 目标 ${k.targets.effect_idx}</text>
+   ${rows.map((r,i)=>{const y=18+i*(bh*2+10);return `<text x="${L-8}" y="${y+bh-6}" font-size="12" text-anchor="end">${esc(r.type)} · ${esc(r.name.slice(0,10))} · ${META.markets[r.market]}</text>
+     <rect x="${L}" y="${y}" width="${X(r.eff.idx)-L}" height="${bh-4}" fill="#8e44ad" rx="3"/><text x="${X(r.eff.idx)+4}" y="${y+bh-8}" font-size="11">第 7–15 天 ${r.eff.idx.toFixed(2)}</text>
+     ${r.control_idx!=null?`<rect x="${L}" y="${y+bh}" width="${X(r.control_idx)-L}" height="${bh-8}" fill="#ced4da" rx="3"/><text x="${X(r.control_idx)+4}" y="${y+bh+10}" font-size="11" fill="#868e96">对照 ${r.control_idx.toFixed(2)}</text>`:""}`}).join("")}
+  </svg>`;
+}
+async function simLaunch(){try{const r=await api("/api/simulate",{});toast(r.msg||`已模拟 ${r.simulated} 个新礼物 ${r.window[0]}~${r.window[1]} 的日报`)}catch(e){toast(e.message)}render()}
+
+async function refreshAsof(){try{const d=await api("/api/dashboard?days=14");$("#asof").textContent=d.as_of?"· 数据截至 "+d.as_of:""}catch(e){}}
+(async()=>{const h=location.hash.replace("#","");if(["import","dash","sug","kpi"].includes(h))TAB=h;META=await api("/api/meta");nav();refreshAsof();render()})();
+</script>
+</body>
+</html>

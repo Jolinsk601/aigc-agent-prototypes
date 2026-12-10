@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<script>if(/[?&]embed=1(?:&|$)/.test(location.search))document.documentElement.classList.add("embed")</script>
 <title>投放归因与 AI 策略中心 · 原型</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -52,6 +53,7 @@ textarea{width:100%}
 .checker{background:repeating-conic-gradient(#ddd 0% 25%,#fff 0% 50%) 50%/16px 16px}
 .prog{height:8px;background:#eef1f6;border-radius:4px;overflow:hidden;margin:8px 0}.prog i{display:block;height:100%;background:var(--pri);transition:.4s}
 .thumb{width:44px;height:44px;object-fit:cover;border-radius:4px;background:#20222b}
+html.embed header{display:none}
 </style>
 </head>
 <body>
@@ -288,7 +290,7 @@ async function rKpi(m){
 async function sim7(){const r=await api("/api/simulate",{});toast(r.msg||`已模拟 ${r.simulated} 张素材 ${r.window[0]}~${r.window[1]} 的投放`);render()}
 
 async function refreshAsof(){try{const d=await api("/api/dashboard?days=7");$("#asof").textContent=d.as_of?"· 数据截至 "+d.as_of:""}catch(e){}}
-(async()=>{META=await api("/api/meta");nav();render();refreshAsof()})();
+(async()=>{const h=location.hash.replace("#","");if(["import","dash","sug","ws","assets","kpi"].includes(h))TAB=h;META=await api("/api/meta");nav();render();refreshAsof()})();
 </script>
 </body>
 </html>
