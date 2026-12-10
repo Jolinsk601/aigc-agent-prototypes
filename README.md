@@ -13,9 +13,6 @@
 
 ![裂变工坊：一张建议卡出的成图](adloop-mvp/docs/creatives.jpg)
 
-<details>
-<summary>更多截图：归因看板、AI 建议卡、验收指标、礼物 Agent 执行过程</summary>
-
 ![归因看板：标签指数排行和四象限](adloop-mvp/docs/dashboard.png)
 
 ![AI 策略中心：规则引擎算数字，大模型写建议卡](adloop-mvp/docs/strategy.png)
@@ -23,8 +20,6 @@
 ![验收指标：V2 对比父素材和同期对照组](adloop-mvp/docs/kpi.png)
 
 ![礼物 Agent 执行过程：设计驳回后重出一轮，再选稿、复审、定时上架](gift-agent-mvp/docs/timeline.png)
-
-</details>
 
 ## 两部分怎么配合
 
