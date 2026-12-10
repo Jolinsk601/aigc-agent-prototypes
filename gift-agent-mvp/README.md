@@ -43,6 +43,19 @@ python3 server.py                   # 打开 http://localhost:8790
 - **Pollinations**：免费公开服务，每 45 秒只给 1 张且带水印，默认关闭。
 - **占位图**：所有模型都失败时兜底，不算可用稿。
 
+## 给其他项目调用：`layer_api.py`
+
+单独出一层图的命令行接口，adloop-mvp 的裂变工坊就是这样调用的（各自独立进程，互不影响）：
+
+```bash
+echo '{"mode":"scene","prompt":"Ramadan palace at night","out_base":"/tmp/scene"}' | python3 layer_api.py
+```
+
+- `mode`：`subject` 出透明主体层；`scene` 出铺满画面的背景层（不画主体、不画文字）。
+- 可选 `size`（默认 1024）、`fix_hint`（修改要求）、`model`（指定模型）。
+- 先用第一个可用模型试 2 次，再换其他可用模型；全部失败返回 `ok:false`，不出占位图。
+- 输出一行 JSON：`ok`、`path`、`model_label`、`secs`、`price_yuan`、`attempts`。
+
 ## 没有做的
 
 - 只出静态礼物图，没有动效（要接视频模型）。

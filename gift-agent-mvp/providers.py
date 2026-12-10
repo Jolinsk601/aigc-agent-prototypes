@@ -27,6 +27,22 @@ SVG_SYSTEM = """你是直播虚拟礼物的矢量插画师。只输出一段完�
 - 不要出现任何文字；不要引用外部图片、字体或链接；不要 script、foreignObject
 - 总长度不超过 9000 字符"""
 
+# 场景模式：给买量素材画整幅背景（主体另画一层叠上去，文字由排版引擎叠加）
+SCENE_SYSTEM = """你是手游买量广告的背景插画师。只输出一段完整的 SVG 代码，不要解释、不要 markdown。
+硬性要求：
+- 根元素 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+- 画满整个画布的场景背景（天空、建筑、灯光、氛围），不要透明区域
+- 不要画主角物体（主角会另外叠在画面中央），画面中央留出相对干净、偏暗的区域
+- 用渐变、光晕、星光、剪影营造层次；适合中东市场：无宗教符号、无人物、无烟酒赌博
+- 不要出现任何文字、字母、数字、标志；不要引用外部图片、字体或链接；不要 script、foreignObject
+- 总长度不超过 9000 字符"""
+SCENE_SUFFIX = (", full-bleed background scene only, no main subject in the center, darker clean area in the middle, "
+                "no people, no text, no letters, no logos, no watermark")
+
+
+def _scene(brief):
+    return brief.get("mode") == "scene"
+
 
 class GenError(Exception):
     pass
@@ -53,7 +69,8 @@ def gen_llm_svg(model, variant, brief, out_base, seed):
                brief.get("style_guide", ""), seed))
     if variant.get("fix_hint"):
         user += "\n上一次的问题，这次必须避免：" + variant["fix_hint"]
-    text, meta = chat([{"role": "system", "content": SVG_SYSTEM}, {"role": "user", "content": user}],
+    system = SCENE_SYSTEM if _scene(brief) else SVG_SYSTEM
+    text, meta = chat([{"role": "system", "content": system}, {"role": "user", "content": user}],
                       max_tokens=24000, timeout=240)
     svg = _clean_svg(text)
     svg_path = out_base + ".svg"
@@ -61,14 +78,14 @@ def gen_llm_svg(model, variant, brief, out_base, seed):
         f.write(svg)
     png = out_base + ".png"
     imaging.svg_to_png(svg_path, png)
-    return png, True
+    return png, not _scene(brief)
 
 
 def gen_openai_images(model, variant, brief, out_base, seed):
     key = get_key(model.get("key_env"), model.get("key_file"))
     if not key:
         raise GenError("没有配置 %s" % model.get("key_env"))
-    body = {"model": model["model"], "prompt": variant["prompt"] + GREEN_SUFFIX,
+    body = {"model": model["model"], "prompt": variant["prompt"] + (SCENE_SUFFIX if _scene(brief) else GREEN_SUFFIX),
             "size": model.get("size", "1024x1024"), "n": 1}
     if "ark." in model["base_url"]:
         body["response_format"] = "url"
@@ -97,7 +114,8 @@ def gen_openai_images(model, variant, brief, out_base, seed):
 
 def gen_pollinations(model, variant, brief, out_base, seed):
     url = "https://image.pollinations.ai/prompt/%s?width=512&height=512&nologo=true&seed=%s&model=%s" % (
-        urllib.parse.quote(variant["prompt"] + GREEN_SUFFIX), seed, model.get("model", "sana"))
+        urllib.parse.quote(variant["prompt"] + (SCENE_SUFFIX if _scene(brief) else GREEN_SUFFIX)), seed,
+        model.get("model", "sana"))
     try:
         with urllib.request.urlopen(url, timeout=120) as r:
             data = r.read()
