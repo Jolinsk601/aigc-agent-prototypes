@@ -68,7 +68,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const pct=(x,d=2)=>x==null?"—":(x*100).toFixed(d)+"%";
 const num=(x,d=0)=>x==null?"—":Number(x).toLocaleString("en-US",{maximumFractionDigits:d,minimumFractionDigits:d});
-const usd=x=>x==null?"—":"$"+num(x,2);
+const yuan=x=>x==null?"—":num(x,2)+" 元";
 function idx(x,lowGood){if(x==null)return '<span class="mute">—</span>';const good=lowGood?x<1:x>1;const c=Math.abs(x-1)<0.03?"":good?"up":"down";return `<span class="idx ${c}">${x.toFixed(2)}</span>`}
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),3500)}
 async function api(p,body){const r=await fetch(p,body===undefined?{}:{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j}
@@ -87,7 +87,7 @@ async function rImport(m){
   m.innerHTML=`
   <div class="card"><h2>导入投放报表</h2>
     <div class="mute">支持各渠道广告报表和 MMP（归因工具）报表的 CSV。系统按列名自动识别渠道和字段，从广告名里提取 Asset_ID。同一“日期+渠道+广告名”重复导入会覆盖，不会累加。</div>
-    <h3>演示样例（模拟数据：3 个渠道 + 1 份 MMP）</h3>
+    <h3>演示样例（模拟数据：5 个国内渠道 + 1 份 MMP）</h3>
     <div class="flex">${META.samples.map(s=>`<button class="btn ghost sm" onclick="imp('${s}')">导入 ${s}</button> <a class="mute" href="/samples/${s}" target="_blank">看原文</a>`).join(" ")}
     <button class="btn sm" onclick="impAll()">全部导入</button></div>
     <h3>上传自己的 CSV</h3>
@@ -106,7 +106,7 @@ function showImp(rs){
    <h3>识别出的列</h3><div>${Object.entries(r.mapping).map(([k,v])=>`<span class="pill">${k} ← ${esc(v)}</span>`).join("")}</div>
    ${r.problems.length?`<h3>问题</h3><ul>${r.problems.map(p=>`<li>${esc(p)}</li>`).join("")}</ul>`:""}
    ${r.unmatched.length?`<h3>未匹配的广告（按消耗排序，可手动关联）</h3><table><tr><th>广告名</th><th>渠道</th><th class="n">消耗</th><th>原因</th><th>手动关联</th></tr>
-   ${r.unmatched.map((u,i)=>`<tr><td>${esc(u.ad_name)}</td><td>${u.channel}</td><td class="n">${usd(u.spend)}</td><td class="mute">${u.found_id?`广告名里有 ${u.found_id}，但资产库没有`:"广告名里没有 Asset_ID"}</td>
+   ${r.unmatched.map((u,i)=>`<tr><td>${esc(u.ad_name)}</td><td>${u.channel}</td><td class="n">${yuan(u.spend)}</td><td class="mute">${u.found_id?`广告名里有 ${u.found_id}，但资产库没有`:"广告名里没有 Asset_ID"}</td>
    <td><input type="text" id="lk${r.import_id}${i}" placeholder="MKT_YYYYMMDD_NNNN" size="20"> <button class="btn sm ghost" onclick='link(${JSON.stringify(u.ad_name)},"${u.channel}","lk${r.import_id}${i}")'>关联</button></td></tr>`).join("")}</table>`:""}
   </div>`).join("");
 }
@@ -123,32 +123,32 @@ async function rDash(m){
   const sel=(k,opts)=>`<select onchange="DQ.${k}=this.value;render()">${opts.map(([v,l])=>`<option value="${v}" ${DQ[k]==v?"selected":""}>${l}</option>`).join("")}</select>`;
   const ranked=d.tags.filter(t=>t.ranked);
   m.innerHTML=`<div class="card flex"><b>窗口</b>${sel("days",[[3,"近 3 天"],[7,"近 7 天"],[14,"近 14 天"]])}
-    <b>市场</b>${sel("market",[["","全部"],...Object.entries(META.markets).map(([k,v])=>[k,v+" "+k])])}
+    <b>业务场景</b>${sel("market",[["","全部"],...Object.entries(META.markets).map(([k,v])=>[k,v])])}
     <b>渠道</b>${sel("channel",[["","全部"],...META.channels.map(c=>[c,c])])}
-    <span class="mute">数据截至 ${d.as_of}（${d.window[0]} ~ ${d.window[1]}）。${d.use_roas?"已接入 MMP，纵轴用 ROAS":"未接入 MMP，纵轴用 CPI"}。</span></div>
+    <span class="mute">数据截至 ${d.as_of}（${d.window[0]} ~ ${d.window[1]}）。${d.use_roas?"已接入 MMP，纵轴用首日 ROI":"未接入 MMP，纵轴用 CPA（激活成本）"}。</span></div>
   <div class="card"><h2>口径说明</h2><div class="mute">
-    ① 比率先求和再相除，不对单张素材的 CTR 取平均。② 按“渠道 × 市场”分组算基准，标签指数 = 实际 / 按所在组基准算出的期望，1.20 表示比同组平均高 20%；CPI 指数越低越好。
-    ③ 样本门槛：单素材窗口内曝光 ≥ ${num(d.thresholds.asset_min_impressions)} 且消耗 ≥ $${d.thresholds.asset_min_spend}，否则“观察中”；ROAS 需安装 ≥ ${d.thresholds.roas_min_installs}；标签至少 ${d.thresholds.tag_min_assets} 张达标素材才进排行。</div></div>
-  <div class="card"><h2>分组基准（渠道 × 市场）</h2><table><tr><th>渠道</th><th>市场</th><th class="n">素材数</th><th class="n">消耗</th><th class="n">CTR</th><th class="n">CPI</th><th class="n">D0 ROAS</th></tr>
-   ${d.baselines.map(b=>`<tr><td>${b.channel}</td><td>${META.markets[b.market]}</td><td class="n">${b.n}</td><td class="n">${usd(b.spend)}</td><td class="n">${pct(b.ctr)}</td><td class="n">${usd(b.cpi)}</td><td class="n">${pct(b.roas,1)}</td></tr>`).join("")}</table>
-   <div class="mute">同一个 CTR 放在 Snapchat 和 Meta 上意义完全不同，所以下面全部用指数比较。</div></div>
+    ① 比率先求和再相除，不对单张素材的 CTR 取平均。② 按“渠道 × 业务场景”分组算基准，标签指数 = 实际 / 按所在组基准算出的期望，1.20 表示比同组平均高 20%；CPA（激活成本）指数越低越好。进房率（秀场）和上麦率（语聊）= 进房或上麦人数 / 点击。
+    ③ 样本门槛：单素材窗口内曝光 ≥ ${num(d.thresholds.asset_min_impressions)} 且消耗 ≥ ${d.thresholds.asset_min_spend} 元，否则“观察中”；首日 ROI 需激活 ≥ ${d.thresholds.roas_min_installs}；标签至少 ${d.thresholds.tag_min_assets} 张达标素材才进排行。</div></div>
+  <div class="card"><h2>分组基准（渠道 × 业务场景）</h2><table><tr><th>渠道</th><th>业务场景</th><th class="n">素材数</th><th class="n">消耗</th><th class="n">CTR</th><th class="n">CPA</th><th class="n">进房率 / 上麦率</th><th class="n">首日 ROI</th></tr>
+   ${d.baselines.map(b=>`<tr><td>${b.channel}</td><td>${META.markets[b.market]||b.market}</td><td class="n">${b.n}</td><td class="n">${yuan(b.spend)}</td><td class="n">${pct(b.ctr)}</td><td class="n">${yuan(b.cpi)}</td><td class="n">${pct(b.room_rate)}</td><td class="n">${pct(b.roas,1)}</td></tr>`).join("")}</table>
+   <div class="mute">同一个 CTR 放在巨量引擎和小红书上意义完全不同，所以下面全部用指数比较。进房率对应秀场直播，上麦率对应语聊房。</div></div>
   <div class="card"><h2>要素排行榜</h2><div class="grid5">${META.dims.map(dim=>{
      const rows=d.tags.filter(t=>t.dim==dim).sort((a,b)=>(b.ranked-a.ranked)||((b.ctr_idx||0)-(a.ctr_idx||0)));
-     return `<div><h3>${tagLabel(dim)}</h3><table><tr><th>标签</th><th class="n">CTR指数</th><th class="n">CPI</th><th class="n">ROAS</th></tr>
-     ${rows.map(t=>`<tr class="${t.ranked?"":"mute"}" title="素材 ${t.n} 张；CTR ${pct(t.ctr)}；CPI ${usd(t.cpi)}；ROAS ${pct(t.roas,1)}"><td>${esc(t.value)}<span class="mute"> ·${t.n}</span>${t.ranked?"":' <span class="pill">样本不足</span>'}</td>
+     return `<div><h3>${tagLabel(dim)}</h3><table><tr><th>标签</th><th class="n">CTR指数</th><th class="n">CPA指数</th><th class="n">首日ROI指数</th></tr>
+     ${rows.map(t=>`<tr class="${t.ranked?"":"mute"}" title="素材 ${t.n} 张；CTR ${pct(t.ctr)}；CPA ${yuan(t.cpi)}；首日ROI ${pct(t.roas,1)}"><td>${esc(t.value)}<span class="mute"> ·${t.n}</span>${t.ranked?"":' <span class="pill">样本不足</span>'}</td>
        <td class="n">${idx(t.ctr_idx)}</td><td class="n">${idx(t.cpi_idx,true)}</td><td class="n">${idx(t.roas_idx)}</td></tr>`).join("")}</table></div>`}).join("")}</div>
      <div class="mute">悬停一行可看原始值。· 后的数字是达标素材数。</div></div>
   <div class="card"><h2>漏斗诊断矩阵（每组内按中位数切分）</h2>${quadSvg(d.quadrants)}
-   <table><tr><th>素材</th><th>渠道</th><th>市场</th><th>象限</th><th class="n">CTR（组中位）</th><th class="n">${d.use_roas?"ROAS":"CPI"}（组中位）</th><th class="n">消耗</th><th>标签</th></tr>
-   ${d.quadrants.sort((a,b)=>b.spend-a.spend).map(q=>`<tr><td>${q.asset_id}</td><td>${q.channel}</td><td>${q.market}</td><td>${qpill(q.quadrant)}</td>
-   <td class="n">${pct(q.ctr)} <span class="mute">(${pct(q.ctr_median)})</span></td><td class="n">${q.y_metric=="roas"?pct(q.y,1):usd(q.y)} <span class="mute">(${q.y_metric=="roas"?pct(q.y_median,1):usd(q.y_median)})</span></td>
-   <td class="n">${usd(q.spend)}</td><td class="mute">${Object.values(q.tags).join(" / ")}</td></tr>`).join("")}</table>
-   ${d.watching.length?`<h3>观察中（样本未达门槛，不参与判断）</h3>${d.watching.map(w=>`<span class="pill">${w.asset_id} · 曝光 ${num(w.imp)} · ${usd(w.spend)}</span>`).join("")}`:""}</div>`;
+   <table><tr><th>素材</th><th>渠道</th><th>业务场景</th><th>象限</th><th class="n">CTR（组中位）</th><th class="n">${d.use_roas?"首日 ROI":"CPA"}（组中位）</th><th class="n">消耗</th><th>标签</th></tr>
+   ${d.quadrants.sort((a,b)=>b.spend-a.spend).map(q=>`<tr><td>${q.asset_id}</td><td>${q.channel}</td><td>${META.markets[q.market]||q.market}</td><td>${qpill(q.quadrant)}</td>
+   <td class="n">${pct(q.ctr)} <span class="mute">(${pct(q.ctr_median)})</span></td><td class="n">${q.y_metric=="roas"?pct(q.y,1):yuan(q.y)} <span class="mute">(${q.y_metric=="roas"?pct(q.y_median,1):yuan(q.y_median)})</span></td>
+   <td class="n">${yuan(q.spend)}</td><td class="mute">${Object.values(q.tags).join(" / ")}</td></tr>`).join("")}</table>
+   ${d.watching.length?`<h3>观察中（样本未达门槛，不参与判断）</h3>${d.watching.map(w=>`<span class="pill">${w.asset_id} · 曝光 ${num(w.imp)} · ${yuan(w.spend)}</span>`).join("")}`:""}</div>`;
 }
 const QC={"爆款潜力":"ok","标题党/错位":"warn","冷门高价值":"pri","淘汰":"bad","样本不足":""};
 const qpill=q=>`<span class="pill ${QC[q]}">${q}</span>`;
 function quadSvg(qs){
-  // 每个点画成相对于组中位数的位置：x=CTR/组中位，y=ROAS/组中位（CPI 取倒数）
+  // 每个点画成相对于组中位数的位置：x=CTR/组中位，y=首日ROI/组中位（CPA 取倒数）
   const W=640,H=300,P=40;const pts=qs.filter(q=>q.y!=null).map(q=>({...q,x:q.ctr/q.ctr_median,yy:q.y_metric=="roas"?q.y/q.y_median:q.y_median/q.y}));
   if(!pts.length)return"";const lx=v=>Math.log2(Math.max(.25,Math.min(4,v)));
   const xs=pts.map(p=>lx(p.x)),ys=pts.map(p=>lx(p.yy));const mx=Math.max(.6,...xs.map(Math.abs))*1.15,my=Math.max(.6,...ys.map(Math.abs))*1.15;
@@ -160,7 +160,7 @@ function quadSvg(qs){
    <text x="${W-P}" y="${P}" text-anchor="end" font-size="12" fill="#2b8a3e">爆款潜力</text><text x="${W-P}" y="${H-P+14}" text-anchor="end" font-size="12" fill="#e67700">标题党/错位</text>
    <text x="${P}" y="${P}" font-size="12" fill="#3b5bdb">冷门高价值</text><text x="${P}" y="${H-P+14}" font-size="12" fill="#c92a2a">淘汰</text>
    <text x="${W/2}" y="${H-6}" text-anchor="middle" font-size="11" fill="#6b7383">CTR ÷ 组中位数（对数刻度）→</text>
-   <text x="12" y="${H/2}" font-size="11" fill="#6b7383" transform="rotate(-90 12 ${H/2})" text-anchor="middle">${pts[0].y_metric=="roas"?"ROAS":"1/CPI"} ÷ 组中位数 →</text>
+   <text x="12" y="${H/2}" font-size="11" fill="#6b7383" transform="rotate(-90 12 ${H/2})" text-anchor="middle">${pts[0].y_metric=="roas"?"首日ROI":"1/CPA"} ÷ 组中位数 →</text>
    ${pts.map(p=>`<circle cx="${X(p.x)}" cy="${Y(p.yy)}" r="${4+8*Math.sqrt(p.spend/maxS)}" fill="${col[p.quadrant]}" fill-opacity=".55" stroke="${col[p.quadrant]}"><title>${p.asset_id} ${p.channel} ${p.market}\n${p.quadrant}\nCTR ${pct(p.ctr)}（中位 ${pct(p.ctr_median)}）</title></circle>`).join("")}
   </svg><div class="mute">点越大消耗越多；落在中位线上的点算“高”。</div>`;
 }
@@ -197,24 +197,24 @@ async function rWs(m){
   const s=WS_PREFILL,p=s&&s.prefill;
   const tags=p?p.tags:{};
   const opt=(arr,v)=>arr.map(x=>`<option ${x==v?"selected":""}>${esc(x)}</option>`).join("");
-  const defCopies={"特权免费领":["免费领贵族座驾","新人专享贵族特权"],"同城语音派对":["同城语音派对连麦","今晚来房间嗨"],"限时开斋节礼包":["开斋节限时礼包","节日专属礼物免费领"],"结识新朋友":["一句话认识新朋友","找到聊得来的人"]};
+  const defCopies={"特权免费领":["新人进房领座驾","今晚特权送给你"],"进房看才艺":["进房看才艺高光","主播正在台上"],"上麦交友":["同城心动连麦","今晚来房间聊聊"],"冲榜助力":["PK 冲榜助力","帮主播冲上榜"]};
   const copies=(defCopies[tags.copy_type]||["文案 A","文案 B"]);
   m.innerHTML=`<div class="card"><h2>营销素材裂变工坊 ${s?`<span class="pill pri">来自建议卡 ${s.suggestion_id}</span>`:'<span class="pill">手动新建</span>'}</h2>
    ${s?`<div class="mute">${esc(s.title)}。橙色框是建议改动的维度，其余保持父素材不变；可以微调。</div>`:'<div class="mute">也可以从“AI 策略中心”点“一键生成变体”带参数进来。</div>'}
-   <div class="flex" style="margin:10px 0"><b>渠道</b><select id="w_ch">${opt(META.channels,p&&p.channel)}</select>
-    <b>市场</b><select id="w_mk">${Object.entries(META.markets).map(([k,v])=>`<option value="${k}" ${p&&p.market==k?"selected":""}>${v}</option>`).join("")}</select>
+   <div class="flex" style="margin:10px 0"><b>渠道</b><select id="w_ch" onchange="wsRatios()">${opt(META.channels,p&&p.channel)}</select>
+    <b>业务场景</b><select id="w_mk">${Object.entries(META.markets).map(([k,v])=>`<option value="${k}" ${p&&p.market==k?"selected":""}>${v}</option>`).join("")}</select>
     <b>底图数</b><select id="w_n" onchange="wsCount()">${[1,2,3,4].map(n=>`<option ${n==((p&&p.variants)||3)?"selected":""}>${n}</option>`).join("")}</select>
     <span class="mute">父素材：${p&&p.parent_asset_id||"无"}</span></div>
    <div class="grid5">${META.dims.map(d=>`<div class="${p&&p.keep.length&&p.changed.includes(d)?"changed":""}" style="padding:4px"><div class="mute">${tagLabel(d)}（词表）</div><select id="w_${d}" style="width:100%">${opt(META.taxonomy[d].values,tags[d])}</select></div>`).join("")}</div>
    <h3>输出矩阵</h3>
-   <div class="flex"><b>比例</b>${META.ratios.map(r=>`<label><input type="checkbox" class="w_r" value="${r}" onchange="wsCount()" ${["9:16","1:1","4:5","16:9"].includes(r)?"checked":""}> ${r}</label>`).join(" ")}</div>
-   <div class="flex"><b>语言</b>${Object.entries(META.langs).map(([k,v])=>`<label><input type="checkbox" class="w_l" value="${k}" onchange="wsCount()" ${k!="tr"?"checked":""}> ${v}</label>`).join(" ")}<span class="mute">阿语：右对齐，CTA 和箭头镜像；文字由排版引擎叠加，不让模型画字。</span></div>
+   <div class="flex" id="w_ratios"><b>比例</b></div>
+   <div class="mute">纯中文排版，文字压在暗色渐变上，按字换行。箭头不镜像。文字由排版引擎叠加，不让模型画字。</div>
    <div class="flex"><b>文案（≤3 组）</b>${[0,1,2].map(i=>`<input type="text" class="w_c" oninput="wsCount()" value="${esc(copies[i]||"")}" placeholder="文案 ${i+1}">`).join("")}</div>
    <h3>底图提示词</h3><textarea id="w_p" rows="3">${esc(s&&s.prompt||"")}</textarea>
    <div class="flex" style="margin-top:10px"><button class="btn" onclick="wsSubmit()">批量生成</button><span id="w_cnt"></span></div>
-   <div class="mute">出图流程：每张底图由 gift-agent-mvp 的模型链路画两层（背景层 + 透明主体层，失败自动重试、换模型）→ 本地排版引擎按比例和语言叠加标题与按钮（阿语右对齐、按钮箭头镜像，避开平台安全区）→ 机器质检（尺寸、安全区、对比度、是否本地化）→ 人工审核，通过后才能上线。</div></div>
+   <div class="mute">出图流程：每张底图由 gift-agent-mvp 的模型链路画两层（背景层 + 透明主体层，失败自动重试、换模型）→ 本地排版引擎按渠道允许的比例叠加中文标题与按钮（避开平台安全区，并拦截广告法极限词）→ 人工审核，通过后才能上线。</div></div>
    <div id="w_res"></div>`;
-  wsCount();loadGallery();
+  wsRatios();loadGallery();
 }
 let GAL_T=null;
 async function loadGallery(){
@@ -249,11 +249,15 @@ function rvNo(id){const n=prompt("驳回原因");if(n)rv([id],false,n)}
 async function regen(bid){try{const h=$("#rh_"+bid).value.trim();const r=await api("/api/regen",{base_id:bid,hint:h||null});toast("已开始重出 "+bid);loadGallery()}catch(e){toast(e.message)}}
 function wsForm(){return{channel:$("#w_ch").value,market:$("#w_mk").value,variants:+$("#w_n").value,
   tags:Object.fromEntries(META.dims.map(d=>[d,$("#w_"+d).value])),ratios:[...document.querySelectorAll(".w_r:checked")].map(x=>x.value),
-  langs:[...document.querySelectorAll(".w_l:checked")].map(x=>x.value),copies:[...document.querySelectorAll(".w_c")].map(x=>x.value).filter(x=>x.trim()),
+  langs:["zh"],copies:[...document.querySelectorAll(".w_c")].map(x=>x.value).filter(x=>x.trim()),
   prompt:$("#w_p").value,suggestion_id:WS_PREFILL&&WS_PREFILL.suggestion_id,parent_asset_id:WS_PREFILL&&WS_PREFILL.prefill&&WS_PREFILL.prefill.parent_asset_id}}
-function wsCount(){const f=wsForm();const per=f.ratios.length*f.langs.length*f.copies.length;const n=per*f.variants;
-  $("#w_cnt").innerHTML=`将产出 <b>${f.variants}</b> 张底图 × (${f.ratios.length} 比例 × ${f.langs.length} 语言 × ${f.copies.length} 文案 = ${per}) = <b>${n}</b> 张成图。调用出图模型 ${f.variants*2} 次（每张底图画背景和主体两层），排版不调用模型`+(per>24?' <span class="down">超过单底图 24 张上限</span>':"")}
-async function wsSubmit(){const f=wsForm();if(f.ratios.length*f.langs.length*f.copies.length>24)return toast("单张底图最多 24 张成图，请减少比例、语言或文案");
+function wsRatios(){const ch=$("#w_ch").value;const allow=(META.channel_ratios&&META.channel_ratios[ch])||META.ratios;
+  $("#w_ratios").innerHTML=`<b>比例</b>`+allow.map(r=>`<label><input type="checkbox" class="w_r" value="${r}" onchange="wsCount()" checked> ${r}</label>`).join(" ");
+  wsCount()}
+function wsCount(){const f=wsForm();const per=f.ratios.length*f.copies.length;const n=per*f.variants;
+  const el=$("#w_cnt");if(!el)return;
+  el.innerHTML=`将产出 <b>${f.variants}</b> 张底图 × (${f.ratios.length} 比例 × ${f.copies.length} 文案 = ${per}) = <b>${n}</b> 张中文成图。调用出图模型 ${f.variants*2} 次（每张底图画背景和主体两层），排版不调用模型`+(per>24?' <span class="down">超过单底图 24 张上限</span>':"")}
+async function wsSubmit(){const f=wsForm();if(f.ratios.length*f.copies.length>24)return toast("单张底图最多 24 张成图，请减少比例或文案");
   try{const r=await api("/api/workshop",f);WS_PREFILL=null;toast(`已建 ${r.count} 条素材记录，开始出图（${r.bases} 张底图，约 1 分钟）`);render()}catch(e){toast(e.message)}}
 
 /* ---------- 资产库 ---------- */
@@ -261,11 +265,11 @@ let AQ="";
 async function rAssets(m){
   const all=await api("/api/assets");const list=all.filter(a=>!AQ||JSON.stringify(a).includes(AQ));
   m.innerHTML=`<div class="card flex"><b>资产库</b><span class="mute">共 ${all.length} 张。标签只追加：改标签会生成新版本，旧版本保留。</span><input type="text" placeholder="搜索 Asset_ID / 标签 / 来源" value="${esc(AQ)}" onchange="AQ=this.value;render()"></div>
-  <div class="card" style="max-height:72vh;overflow:auto"><table><tr><th></th><th>Asset_ID</th><th>来源</th><th>渠道·市场</th><th>比例·语言</th><th>标签（v版本）</th><th>父素材 / 底图 / 建议卡</th><th class="n">累计消耗</th><th class="n">CTR</th><th></th></tr>
-  ${list.slice(0,300).map(a=>`<tr><td>${a.thumb?`<img class="thumb" loading="lazy" src="${a.thumb}" onclick="window.open(this.src)">`:""}</td><td>${a.asset_id}</td><td>${esc(a.source)}<div class="mute">${esc(a.status)}</div></td><td>${a.channel} · ${a.market}</td><td>${a.aspect_ratio} · ${a.language}</td>
+  <div class="card" style="max-height:72vh;overflow:auto"><table><tr><th></th><th>Asset_ID</th><th>来源</th><th>渠道·业务场景</th><th>比例·语言</th><th>标签（v版本）</th><th>父素材 / 底图 / 建议卡</th><th class="n">累计消耗</th><th class="n">CTR</th><th></th></tr>
+  ${list.slice(0,300).map(a=>`<tr><td>${a.thumb?`<img class="thumb" loading="lazy" src="${a.thumb}" onclick="window.open(this.src)">`:""}</td><td>${a.asset_id}</td><td>${esc(a.source)}<div class="mute">${esc(a.status)}</div></td><td>${a.channel} · ${META.markets[a.market]||a.market}</td><td>${a.aspect_ratio} · ${a.language}</td>
    <td>${META.dims.map(d=>`<span class="pill">${esc(a.tags[d])}</span>`).join("")} <span class="mute">v${a.tag_version}</span>${a.tag_history.length>1?`<details><summary class="mute">修改记录</summary>${a.tag_history.map(h=>`<div class="mute">v${h.version} ${esc(h.changed_by)} ${esc(h.created_at)}：${esc(h.reason)}<br>${esc(Object.values(JSON.parse(h.tags)).join(" / "))}</div>`).join("")}</details>`:""}</td>
    <td class="mute">${[a.parent_asset_id&&"父 "+a.parent_asset_id,a.base_asset_id&&"底图 "+a.base_asset_id,a.suggestion_id].filter(Boolean).join("<br>")||"—"}</td>
-   <td class="n">${a.spend?usd(a.spend):"—"}</td><td class="n">${pct(a.ctr)}</td><td><button class="btn sm ghost" onclick="editTags('${a.asset_id}')">改标签</button></td></tr>`).join("")}</table>${list.length>300?'<div class="mute">只显示前 300 条</div>':""}</div><div id="tagedit"></div>`;
+   <td class="n">${a.spend?yuan(a.spend):"—"}</td><td class="n">${pct(a.ctr)}</td><td><button class="btn sm ghost" onclick="editTags('${a.asset_id}')">改标签</button></td></tr>`).join("")}</table>${list.length>300?'<div class="mute">只显示前 300 条</div>':""}</div><div id="tagedit"></div>`;
 }
 async function editTags(aid){const a=(await api("/api/assets")).find(x=>x.asset_id==aid);
   $("#tagedit").innerHTML=`<div class="card"><h2>修改 ${aid} 的标签（当前 v${a.tag_version}）</h2><div class="grid5">${META.dims.map(d=>`<div><div class="mute">${tagLabel(d)}</div><select id="e_${d}">${META.taxonomy[d].values.map(v=>`<option ${v==a.tags[d]?"selected":""}>${esc(v)}</option>`).join("")}</select></div>`).join("")}</div>
@@ -276,14 +280,14 @@ async function saveTags(aid){try{const r=await api(`/api/assets/${aid}/tags`,{ta
 async function rKpi(m){
   const k=await api("/api/kpis");
   m.innerHTML=`<div class="kpi">
-   <div><span class="t">归因覆盖率（目标 ≥90%）</span><b class="${k.coverage.rate>=.9?"up":"down"}">${pct(k.coverage.rate,1)}</b><span class="mute">已匹配消耗 ${usd(k.coverage.spend_matched)} / 总消耗 ${usd(k.coverage.spend_total)}</span></div>
+   <div><span class="t">归因覆盖率（目标 ≥90%）</span><b class="${k.coverage.rate>=.9?"up":"down"}">${pct(k.coverage.rate,1)}</b><span class="mute">已匹配消耗 ${yuan(k.coverage.spend_matched)} / 总消耗 ${yuan(k.coverage.spend_total)}</span></div>
    <div><span class="t">建议采纳率（目标 ≥30%）</span><b class="${k.adoption_rate>=.3?"up":"down"}">${pct(k.adoption_rate,0)}</b><span class="mute">采纳 ${k.adopted} / 可执行卡 ${k.actionable_shown}（不含淘汰预警）；忽略 ${k.ignored}${Object.keys(k.ignore_reasons).length?"："+Object.entries(k.ignore_reasons).map(([a,b])=>a+" "+b).join("，"):""}</span></div>
    ${(()=>{const L=k.effect.filter(e=>e.lift!=null),C=k.effect.filter(e=>e.vs_control!=null);const av=(a,f)=>a.length?a.reduce((s,e)=>s+e[f],0)/a.length:null;const l=av(L,"lift"),c=av(C,"vs_control");
      return `<div><span class="t">迭代有效性（目标 CTR 回升 ≥15%）</span><b class="${l>=.15?"up":l!=null?"down":""}">${l!=null?(l>0?"+":"")+pct(l,1):"—"}</b><span class="mute">V2 对比父素材衰退期 CTR（${L.length} 张卡平均）</span></div>
-     <div><span class="t">扣掉新鲜感后（V2 对比同期对照组）</span><b class="${c>0?"up":c!=null?"down":""}">${c!=null?(c>0?"+":"")+pct(c,1):"—"}</b><span class="mute">对照组 = 同期同渠道市场的人工新素材（${C.length} 张卡平均）。这个数才说明 AI 建议有没有用</span></div>`})()}</div>
+     <div><span class="t">扣掉新鲜感后（V2 对比同期对照组）</span><b class="${c>0?"up":c!=null?"down":""}">${c!=null?(c>0?"+":"")+pct(c,1):"—"}</b><span class="mute">对照组 = 同期同渠道、同业务场景的人工新素材（${C.length} 张卡平均）。这个数才说明 AI 建议有没有用</span></div>`})()}</div>
   <div class="card" style="margin-top:16px"><h2>V2 迭代效果 <button class="btn sm" onclick="sim7()">模拟新素材上线 7 天</button></h2>
-   <div class="mute">⚠ 新素材的投放数据由模拟器生成（不是真实投放），只用来演示 PRD 第 5 节的计算口径：V2 上线 7 天 CTR 对比父素材衰退窗口 CTR，同时与同期、同渠道市场的人工新素材（对照组）比较，扣掉“新素材本来就有新鲜感”的部分。</div>
-   ${k.effect.length?`<table><tr><th>建议卡</th><th>类型</th><th>渠道·市场</th><th>父素材</th><th class="n">V2 素材数</th><th class="n">父素材 CTR</th><th class="n">V2 CTR</th><th class="n">回升</th><th class="n">对照组 CTR</th><th class="n">V2 比对照</th></tr>
+   <div class="mute">⚠ 新素材的投放数据由模拟器生成（不是真实投放），只用来演示计算口径：V2 上线 7 天 CTR 对比父素材衰退窗口 CTR，同时与同期、同渠道同业务场景的人工新素材（对照组）比较，扣掉“新素材本来就有新鲜感”的部分。</div>
+   ${k.effect.length?`<table><tr><th>建议卡</th><th>类型</th><th>渠道·业务场景</th><th>父素材</th><th class="n">V2 素材数</th><th class="n">父素材 CTR</th><th class="n">V2 CTR</th><th class="n">回升</th><th class="n">对照组 CTR</th><th class="n">V2 比对照</th></tr>
    ${k.effect.map(e=>`<tr><td>${e.suggestion_id}<div class="mute">${esc(e.title)}</div></td><td>${e.type}</td><td>${e.channel} · ${e.market}</td><td>${e.parent_asset_id||"—（新组合）"}</td><td class="n">${e.v2_assets||0}</td>
    <td class="n">${pct(e.parent_ctr)}</td><td class="n">${pct(e.v2_ctr)}</td><td class="n ${e.lift>=.15?"up":e.lift!=null?"down":""}">${e.lift!=null?(e.lift>0?"+":"")+pct(e.lift,1):"—"}</td><td class="n">${pct(e.control_ctr)}</td><td class="n">${e.vs_control!=null?(e.vs_control>0?"+":"")+pct(e.vs_control,1):"—"}</td></tr>`).join("")}</table>`:'<div class="mute" style="margin-top:8px">还没有“已生成”的建议卡。到 AI 策略中心采纳一张，在裂变工坊生成后再来。</div>'}</div>`;
 }

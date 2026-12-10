@@ -1,5 +1,5 @@
 """裂变工坊的真实出图：背景层 + 主体层由 gift-agent-mvp 的模型链路画（layer_api.py），
-文字由本文件的排版引擎叠加（PRD 4.3：不让模型画字），按「比例 × 语言 × 文案」排出成图，再做机器质检。"""
+文字由本文件的排版引擎叠加（不让模型画字），按「比例 × 文案」排出中文成图，再做机器质检。"""
 import concurrent.futures as cf
 import json
 import os
@@ -9,37 +9,52 @@ import threading
 import time
 import uuid
 
-import arabic_reshaper
-from bidi.algorithm import get_display
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageStat
 
-from common import CFG, DATA, LLMError, _lock, chat_json, db, llm_available, now_iso
+from common import CFG, DATA, _lock, db, extreme_words, now_iso
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(DATA, "creatives")
 os.makedirs(OUT, exist_ok=True)
 GIFT_DIR = os.path.abspath(os.path.join(ROOT, CFG.get("gift_agent_dir", "../gift-agent-mvp")))
 
-SIZES = {"9:16": (1080, 1920), "1:1": (1080, 1080), "4:5": (1080, 1350), "16:9": (1920, 1080)}
-# 平台界面遮挡区（上、下、左右，占边长比例）：竖版要躲开顶部账号栏和底部按钮栏
-SAFE = {"9:16": (0.12, 0.20, 0.06), "1:1": (0.06, 0.06, 0.06), "4:5": (0.06, 0.08, 0.06), "16:9": (0.08, 0.08, 0.05)}
-FONT_AR = ("/System/Library/Fonts/GeezaPro.ttc", 1)
-FONT_LATIN = ("/System/Library/Fonts/Supplemental/Arial Black.ttf", 0)
-FONT_LATIN_CTA = ("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 0)
+SIZES = {"9:16": (1080, 1920), "1:1": (1080, 1080), "3:4": (1080, 1440), "4:5": (1080, 1350), "16:9": (1920, 1080)}
+# 平台界面遮挡区（上、下、左右，占边长比例）：竖版躲开顶部账号栏和底部按钮栏；小红书 3:4 再让出底部文案区
+SAFE = {"9:16": (0.12, 0.20, 0.06), "1:1": (0.06, 0.06, 0.06), "3:4": (0.08, 0.12, 0.06),
+        "4:5": (0.06, 0.10, 0.06), "16:9": (0.08, 0.08, 0.05)}
+
+
+def _pick_font():
+    """苹方优先。这台机器没有苹方时用黑体、冬青黑体。"""
+    for path in ("/System/Library/Fonts/PingFang.ttc",
+                 "/System/Library/Fonts/STHeiti Medium.ttc",
+                 "/System/Library/Fonts/Hiragino Sans GB.ttc",
+                 "/System/Library/Fonts/STHeiti Light.ttc"):
+        if os.path.exists(path):
+            return (path, 0)
+    raise RuntimeError("没有找到中文字体")
+
+
+FONT_CN = _pick_font()
 TONE = {"暖金": {"btn": (245, 190, 60), "btn_text": (40, 24, 0), "accent": (255, 214, 120)},
         "紫金": {"btn": (150, 80, 235), "btn_text": (255, 255, 255), "accent": (240, 200, 110)},
         "冷蓝": {"btn": (50, 130, 255), "btn_text": (255, 255, 255), "accent": (150, 210, 255)}}
 
-# 标签 → 英文出图描述（词表固定，所以可以穷举）
+# 标签 → 英文出图描述（词表固定，所以可以穷举）。面向国内秀场和语聊，不出现国旗、宗教、政治符号。
 EN = {
-    "黄金跑车": "a gleaming golden luxury sports car", "奇幻神兽": "a majestic fantasy mythical beast with shimmering fur and elegant horns",
-    "贵族徽章": "an ornate royal noble crest badge with jewels", "语聊麦位": "a glowing golden voice-chat microphone seat on a small stage",
-    "礼物宝箱": "an open treasure gift chest overflowing with glowing gems",
-    "暗夜": "a dark moody night city skyline with soft bokeh lights", "斋月星月宫殿": "a Ramadan night palace courtyard with elegant arches, hanging lanterns, crescent moon and stars",
-    "沙漠落日": "golden desert dunes at sunset with a warm glowing sky", "派对房间": "a festive party room with neon lights, balloons and confetti",
+    "主播才艺高光": "a glowing stage spotlight on a stylish microphone stand, talent-show highlight, no people",
+    "PK 冲榜": "a competitive live-stream scoreboard glow with ribbons and spark trails, no readable text",
+    "同城心动连麦": "two glowing microphone seats facing each other with a soft heart-shaped light between them, no people",
+    "贵族进场炫耀": "an ornate golden entrance arch with jewels and light beams, luxury live-room prop, no people",
+    "礼物连击": "a stack of glowing gift boxes bursting with sparkles and coins",
+    "直播间舞台": "a modern live-stream stage with curtains, spotlights and a dark audience glow, no people, no text",
+    "语聊麦位": "a cozy voice-chat room with a ring of glowing microphone seats, no people, no text",
+    "霓虹夜景": "a neon city night skyline with magenta and cyan lights",
+    "国风仙境": "a Chinese fantasy terrace with clouds, lanterns and distant pavilions, no religious symbols, no text",
     "暖金": "warm gold and amber palette", "紫金": "royal purple and gold palette", "冷蓝": "cool blue and silver palette",
     "视觉反差-低开高走": "dark at the bottom rising into a bright glowing reveal at the top",
-    "真人反应": "a spotlight stage glow as if an audience is reacting", "特效爆发": "a dramatic burst of magical light rays and sparkles",
+    "真人反应": "a spotlight stage glow as if an audience is reacting, no faces",
+    "特效爆发": "a dramatic burst of magical light rays and sparkles",
     "利益直给": "floating gift ribbons and sparkling coins",
 }
 ANGLES = ["three-quarter front view", "side view with dynamic motion streaks", "low-angle heroic view",
@@ -47,67 +62,24 @@ ANGLES = ["three-quarter front view", "side view with dynamic motion streaks", "
 SCENE_VAR = ["wide establishing view", "closer view with rich architectural detail", "symmetrical centered composition",
              "dramatic diagonal lighting"]
 
-# 没有大模型时的内置译文（只覆盖工坊默认文案）
-BUILTIN = {
-    "免费领贵族座驾": {"ar": "احصل على سيارة النبلاء مجانًا", "en": "Claim Your Royal Ride Free", "tr": "Asil Arabanı Ücretsiz Al"},
-    "新人专享贵族特权": {"ar": "امتيازات النبلاء للمستخدمين الجدد", "en": "VIP Perks for New Members", "tr": "Yeni Üyelere VIP Ayrıcalık"},
-    "同城语音派对连麦": {"ar": "حفلة صوتية مع أهل مدينتك", "en": "Voice Party in Your City", "tr": "Şehrinde Sesli Parti"},
-    "今晚来房间嗨": {"ar": "انضم إلى الحفلة الليلة", "en": "Join the Party Tonight", "tr": "Bu Gece Partiye Katıl"},
-    "开斋节限时礼包": {"ar": "باقة العيد لفترة محدودة", "en": "Limited Eid Gift Pack", "tr": "Sınırlı Bayram Paketi"},
-    "节日专属礼物免费领": {"ar": "هدية العيد مجانًا لك", "en": "Free Festive Gift for You", "tr": "Sana Özel Bayram Hediyesi"},
-    "一句话认识新朋友": {"ar": "تعرّف على أصدقاء جدد بسهولة", "en": "Meet New Friends Instantly", "tr": "Yeni Arkadaşlarla Tanış"},
-    "找到聊得来的人": {"ar": "اعثر على من يفهمك", "en": "Find People Who Get You", "tr": "Seni Anlayanları Bul"},
-}
-CTA = {"ar": "حمّل الآن", "en": "Install Now", "tr": "Hemen İndir"}
-AR_RE = re.compile(r"[؀-ۿ]")
 CJK_RE = re.compile(r"[㐀-鿿]")
-
-LOC_SYSTEM = """你是中东手游买量广告的本地化文案。把中文广告标题翻译成目标语言，意思不变、口语化、有吸引力。
-术语：“新人”指新注册用户（new users / المستخدمين الجدد / yeni kullanıcılar），“贵族”指平台的贵族会员等级（VIP / كبار الشخصيات）。
-规则：阿拉伯语用海湾地区也通行的现代标准语，不超过 28 个字符；英语、土耳其语不超过 30 个字符；
-阿拉伯语版只用阿拉伯字母，不要夹英文单词或缩写（如 VIP 要译成阿语）；
-不加中文没有的数字、价格、承诺；不要引号、表情符号、话题标签。另给每种语言一个 2-3 个词的下载按钮文案。
-只输出 JSON：{"copies": [{"zh": "原文", "ar": "...", "en": "...", "tr": "..."}], "cta": {"ar": "...", "en": "...", "tr": "..."}}"""
+CTA = {"zh": "马上看看"}
 
 JOBS = {}  # job_id -> 进度（内存），结果写库
 
 
-# ---------------- 文案本地化 ----------------
 def localize(copies, langs):
-    """返回 ({zh: {lang: text}}, {lang: cta}, 来源)。"""
-    out = {c: {} for c in copies}
-    cta = dict(CTA)
-    source = "内置译文"
-    if llm_available():
-        try:
-            d, _ = chat_json([{"role": "system", "content": LOC_SYSTEM},
-                              {"role": "user", "content": json.dumps({"copies": copies, "langs": langs}, ensure_ascii=False)}],
-                             max_tokens=3000, timeout=90)
-            for item in d.get("copies", []):
-                if item.get("zh") in out:
-                    out[item["zh"]] = {l: str(item.get(l, "")).strip() for l in langs}
-            for l in langs:
-                if str((d.get("cta") or {}).get(l, "")).strip():
-                    cta[l] = str(d["cta"][l]).strip()
-            source = "DeepSeek 翻译"
-        except (LLMError, ValueError, KeyError, TypeError):
-            pass
-    for c in copies:
-        for l in langs:
-            if not out[c].get(l):
-                out[c][l] = BUILTIN.get(c, {}).get(l) or c  # 兜底保留原文，质检会拦下
-    return out, cta, source
+    """国内版不翻译。原文直接上屏，按钮固定为中文。"""
+    out = {c: {l: c for l in langs} for c in copies}
+    return out, {l: CTA["zh"] for l in langs}, "中文原文"
 
 
 # ---------------- 排版引擎 ----------------
-# 阿语字体（Geeza Pro）没有拉丁字母，所以一行文字按文字系统拆成几段，各用各的字体（如阿语里夹的 “VIP”）
 _FONTS, _CMAPS = {}, {}
 
 
-def _font_file(kind, cta=False):
-    if kind == "A":
-        return FONT_AR
-    return FONT_LATIN_CTA if cta else FONT_LATIN
+def _font_file(kind=None, cta=False):
+    return FONT_CN
 
 
 def _font_obj(spec, size):
@@ -126,25 +98,11 @@ def _cmap(spec):
 
 
 def _shape(text, lang):
-    return get_display(arabic_reshaper.reshape(text), base_dir="R") if lang == "ar" else text
+    return text
 
 
 def _runs(visual, lang, cta=False):
-    """[(片段, 字体规格)]，按显示顺序。中性字符（空格、标点）跟着前一段走。"""
-    if lang != "ar":
-        return [(visual, _font_file("L", cta))]
-    runs, cur, kind = [], "", None
-    for ch in visual:
-        k = "L" if (ch.isascii() and ch.isalnum()) or "\u00C0" <= ch <= "\u024F" else (
-            "A" if "\u0600" <= ch <= "\u06FF" or "\uFB50" <= ch <= "\uFEFF" else None)
-        if k and kind and k != kind:
-            runs.append((cur, _font_file(kind, cta)))
-            cur = ""
-        kind = k or kind or "A"
-        cur += ch
-    if cur:
-        runs.append((cur, _font_file(kind, cta)))
-    return runs
+    return [(visual, _font_file(cta=cta))]
 
 
 def _missing(logical, lang, cta=False):
@@ -179,7 +137,19 @@ def _draw_line(draw, x, y, logical, lang, size, anchor, fill, cta=False, dry=Fal
 
 
 def _wrap(text, lang, size, max_w):
-    """按词换行（逻辑顺序），每行再做阿语字形连写 + 从右到左。"""
+    """中文按字折行，没有空格。夹了英文单词时尽量整词换行。"""
+    if CJK_RE.search(text):
+        lines, cur = [], ""
+        for ch in text:
+            t = cur + ch
+            if _line_width(t, lang, size) <= max_w or not cur:
+                cur = t
+            else:
+                lines.append(cur)
+                cur = ch
+        if cur:
+            lines.append(cur)
+        return lines
     words, lines, cur = text.split(), [], ""
     for w in words:
         t = (cur + " " + w).strip()
@@ -268,7 +238,7 @@ def _draw_cta(draw, canvas, text, lang, tone, cx, y, max_w, rtl, anchor="center"
     draw = ImageDraw.Draw(canvas)
     draw.rounded_rectangle([x0, y, x0 + bw, y + bh], bh // 2, fill=tone["btn"] + (255,))
     ty = y + bh // 2
-    # 箭头跟阅读方向走：从左到右的语言箭头在右、朝右；阿语镜像
+    # 箭头在按钮右侧，朝右。国内版不镜像。
     if rtl:
         ax = x0 + pad
         draw.polygon([(ax, ty), (ax + arrow, ty - 20), (ax + arrow, ty + 20)], fill=tone["btn_text"])
@@ -309,7 +279,7 @@ def compose(scene_path, subject_path, headline, cta, ratio, lang, tone_name, out
     W, H = SIZES[ratio]
     st, sb, ss = SAFE[ratio]
     safe = [int(W * ss), int(H * st), int(W * (1 - ss)), int(H * (1 - sb))]
-    rtl = lang == "ar"
+    rtl = False
     tone = TONE.get(tone_name, TONE["暖金"])
     canvas = _cover(Image.open(scene_path).convert("RGB"), W, H).convert("RGBA")
     subj = Image.open(subject_path).convert("RGBA")
@@ -319,7 +289,7 @@ def compose(scene_path, subject_path, headline, cta, ratio, lang, tone_name, out
     text_color = (255, 255, 255)
     boxes = []
     if ratio == "16:9":
-        # 横版：文字一侧、主体一侧；阿语镜像（文字在右，主体在左）
+        # 横版：文字在左，主体在右
         half = W // 2
         tx0, tx1 = (half, safe[2]) if rtl else (safe[0], half)
         _side_scrim(canvas, *((half - 120, W) if rtl else (0, half + 120)), rtl=rtl)
@@ -338,8 +308,9 @@ def compose(scene_path, subject_path, headline, cta, ratio, lang, tone_name, out
         _scrim(canvas, (0, 0, W, int(H * 0.45)), top=True)
         _scrim(canvas, (0, int(H * 0.68), W, H), top=False)
         box_w = safe[2] - safe[0]
-        lines, fs = _fit(headline, lang, box_w - 60, 112 if ratio == "9:16" else (96 if ratio == "4:5" else 84),
-                         3 if ratio == "9:16" else 2)
+        lines, fs = _fit(headline, lang, box_w - 60,
+                         112 if ratio == "9:16" else (100 if ratio == "3:4" else (96 if ratio == "4:5" else 84)),
+                         3 if ratio in ("9:16", "3:4") else 2)
         lh = int(fs * 1.28)
         boxes, y, bgs = _text_block(canvas, lines, fs, lh, W // 2, safe[1] + 30, "m", lang, text_color)
         top = y + 20
@@ -353,6 +324,10 @@ def compose(scene_path, subject_path, headline, cta, ratio, lang, tone_name, out
     img.save(out_path, "JPEG", quality=88, optimize=True)
     q = _qc(img, boxes, cta_box, safe, headline, lang, ratio, out_path, text_color, bgs)
     miss = _missing(headline, lang) | _missing(cta, lang, cta=True)
+    cta_bad = extreme_words(cta)
+    if cta_bad:
+        q["issues"].append("按钮含广告法极限词：%s" % "、".join(cta_bad))
+        q["pass"] = False
     if miss:
         q["issues"].append("字体缺字，会显示成方框：%s" % " ".join(sorted(miss)))
         q["pass"] = False
@@ -371,10 +346,11 @@ def _qc(img, boxes, cta_box, safe, headline, lang, ratio, path, text_color, bgs)
         if b[0] < safe[0] - 2 or b[1] < safe[1] - 2 or b[2] > safe[2] + 2 or b[3] > safe[3] + 2:
             issues.append("文字或按钮超出平台安全区")
             break
-    if lang == "ar" and not AR_RE.search(headline):
-        issues.append("阿语版没有阿语文字")
-    if CJK_RE.search(headline):
-        issues.append("文案没有本地化（还是中文）")
+    if not CJK_RE.search(headline):
+        issues.append("标题不是中文")
+    banned = extreme_words(headline)
+    if banned:
+        issues.append("文案含广告法极限词：%s" % "、".join(banned))
     worst = None
     for bg in bgs:
         c = _contrast(text_color, bg)
@@ -448,9 +424,9 @@ def _run(job_id, spec, only_base=None, hint=None):
     try:
         langs = sorted({o["lang"] for b in spec["bases"] for o in b["outputs"]})
         if "loc" not in spec:
-            _job_log(job_id, "本地化文案：%s" % "、".join(spec["copies"]))
+            _job_log(job_id, "中文文案直接上屏：%s" % "、".join(spec["copies"]))
             spec["loc"], spec["cta"], src = localize(spec["copies"], langs)
-            _job_log(job_id, "文案本地化完成（%s）" % src)
+            _job_log(job_id, "文案准备完成（%s）" % src)
             with _lock:
                 conn = db()
                 conn.execute("UPDATE creative_jobs SET spec=? WHERE job_id=?", (json.dumps(spec, ensure_ascii=False), job_id))

@@ -31,7 +31,7 @@ def _r(x, n=3):
 
 
 def _brief(s):
-    """一个 (礼物, 市场) 的指标摘要。"""
+    """一个 (礼物, 业务场景) 的指标摘要。"""
     return {"daily_rev": _r(s["daily_rev"], 0), "conv": _r(s["conv"], 4), "repeat": _r(s["repeat"], 3),
             "rev_idx": _r(s.get("rev_idx"), 2), "conv_idx": _r(s.get("conv_idx"), 2),
             "repeat_idx": _r(s.get("repeat_idx"), 2), "panel_uv": s["uv"], "senders": s["senders"],
@@ -51,7 +51,7 @@ def _best_tag(rows, dim, exclude=None):
 
 
 def _merge(hits):
-    """同一张卡在多个市场命中时合并成一张：facts 按市场分开写。"""
+    """同一张卡在多个业务场景命中时合并成一张：facts 按业务场景分开写。"""
     out = {}
     for h in hits:
         c = out.setdefault(h["dedupe"], {**h, "facts": {"common": h["common"], "by_market": {}}, "markets": []})
@@ -295,7 +295,7 @@ WRITER_SYSTEM = """你是直播礼物运营的策略助手。输入是规则引�
 3. 不给价格建议：不能写“改成多少钻”“降价/涨价”；价格只能作为“同档礼物价格分布”的参考出现。
 4. 不得改动提需参数（prefill），不得建议直接修改礼物后台的价格、上下架或面板位置，只能建议“人工决定”。
 5. 只写数据能直接说明的结论，不要猜原因（例如不要写“风格吸引力下降”这类数据里没有的判断）。
-6. 指数含义：流水指数 1.32 = 比同价位档同市场平均高 32%。
+6. 指数含义：流水指数 1.32 = 比同价位档同业务场景平均高 32%。
 7. request 字段：把 prefill 写成一句给礼物生产 Agent 的需求（≤70 字），包含题材、风格、价位档、场景、特效等级；只有 prefill 里有 parent_name 时才写“参考 xx 改版”或“xx 同系列”，没有就不要写参考礼物；price_diamonds 为空时不写钻石价；有建议上架时间写上。type 是“展示优化”或“下架预警”时 request 为空字符串。
 输出 JSON：{"title": "≤24字标题", "summary": "2-3句话的结论和建议", "reasons": ["依据1（引用数字）", "依据2", "..."], "request": "..."}"""
 
@@ -576,7 +576,7 @@ def agent_task(task_id):
 
 # ---------------- 上架后效果（模拟） ----------------
 def simulate_after_launch():
-    """给已提需的建议各造一个上架的新礼物，模拟上架后 15 天日报；每个 价位档×市场 组再造 3 个同期非建议新礼物作对照。
+    """给已提需的建议各造一个上架的新礼物，模拟上架后 15 天日报；每个 价位档×业务场景 组再造 3 个同期非建议新礼物作对照。
     数据标记为 SIM，不推动数据截止日，也不进覆盖率。"""
     rng = random.Random()
     path = __import__("os").path

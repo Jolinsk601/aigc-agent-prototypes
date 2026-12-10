@@ -77,7 +77,7 @@ async function rImport(m){
   const logs=await api("/api/imports");
   m.innerHTML=LINE+`
   <div class="card"><h2>导入礼物日报</h2>
-    <div class="mute">App 后台导出的礼物日报 CSV，一行 = 一天 × 一个礼物 × 一个市场。只要汇总数，不要用户 / 主播级数据。中英文列名都能自动识别；同一“日期+礼物+市场”重复导入会覆盖，不会累加。</div>
+    <div class="mute">App 后台导出的礼物日报 CSV，一行 = 一天 × 一个礼物 × 一个业务场景。只要汇总数，不要用户 / 主播级数据。中英文列名都能自动识别；同一“日期+礼物+业务场景”重复导入会覆盖，不会累加。</div>
     <h3>演示样例（模拟数据）</h3>
     <div class="flex">${META.samples.map(s=>`<button class="btn ghost sm" onclick="imp('${esc(s)}')">导入 ${esc(s)}</button> <a class="mute" href="/samples/${encodeURIComponent(s)}" target="_blank">看原文</a>`).join(" ")}
     <button class="btn sm" onclick="impAll()">全部导入</button></div>
@@ -113,12 +113,12 @@ async function rDash(m){
   const q=`/api/dashboard?days=${DQ.days}&market=${DQ.market}`;const d=await api(q);
   if(d.empty){m.innerHTML=LINE+'<div class="card mute">还没有数据，先到“① 礼物日报导入”导入。</div>';return}
   const sel=`<div class="card flex">窗口 <select onchange="DQ.days=+this.value;render()">${[7,14,30].map(x=>`<option ${x==DQ.days?"selected":""} value="${x}">近 ${x} 天</option>`).join("")}</select>
-   市场 <select onchange="DQ.market=this.value;render()"><option value="">全部</option>${Object.entries(META.markets).map(([k,v])=>`<option value="${k}" ${k==DQ.market?"selected":""}>${v}</option>`).join("")}</select>
-   <span class="mute">${d.window[0]} ~ ${d.window[1]}。所有比率先求和再相除；活动日和上架 1–${d.new_days} 天新品期不进主统计；指数 = 本礼物 ÷ 同“价位档 × 市场”平均，1.32 表示高 32%。流水覆盖率 ${pct(d.coverage.rate,2)}</span></div>`;
-  const base=`<div class="card"><h2>同组基准（价位档 × 市场）</h2><table><tr><th>市场</th><th>价位档</th><th class="n">面板转化率</th><th class="n">人均送出</th><th class="n">7 日复送率</th><th class="n">日均流水（钻）</th><th class="n">达标礼物</th></tr>
+   业务场景 <select onchange="DQ.market=this.value;render()"><option value="">全部</option>${Object.entries(META.markets).map(([k,v])=>`<option value="${k}" ${k==DQ.market?"selected":""}>${v}</option>`).join("")}</select>
+   <span class="mute">${d.window[0]} ~ ${d.window[1]}。所有比率先求和再相除；活动日和上架 1–${d.new_days} 天新品期不进主统计；指数 = 本礼物 ÷ 同“价位档 × 业务场景”平均，1.32 表示高 32%。流水覆盖率 ${pct(d.coverage.rate,2)}</span></div>`;
+  const base=`<div class="card"><h2>同组基准（价位档 × 业务场景）</h2><table><tr><th>业务场景</th><th>价位档</th><th class="n">面板转化率</th><th class="n">人均送出</th><th class="n">7 日复送率</th><th class="n">日均流水（钻）</th><th class="n">达标礼物</th></tr>
    ${d.baselines.map(b=>`<tr><td>${META.markets[b.market]}</td><td>${b.tier} <span class="mute">${b.tier_range}</span></td><td class="n">${pct(b.conv,2)}</td><td class="n">${num(b.sps,2)}</td><td class="n">${pct(b.repeat)}</td><td class="n">${num(b.daily_rev)}</td><td class="n">${b.n}</td></tr>`).join("")}</table></div>`;
   const STC=s=>s=="新品期"?"pri":s=="观察中"?"gray":s.startsWith("正常（")?"warn":"ok";
-  const gifts=`<div class="card"><h2>在架礼物（${d.gifts.length}）</h2><div style="max-height:520px;overflow:auto"><table><tr><th>礼物</th><th>市场</th><th>价位档</th><th>标签</th><th>状态</th><th class="n">面板转化率</th><th class="n">人均送出</th><th class="n">7 日复送率</th><th class="n">日均流水</th><th class="n">流水指数</th><th>面板位置</th></tr>
+  const gifts=`<div class="card"><h2>在架礼物（${d.gifts.length}）</h2><div style="max-height:520px;overflow:auto"><table><tr><th>礼物</th><th>业务场景</th><th>价位档</th><th>标签</th><th>状态</th><th class="n">面板转化率</th><th class="n">人均送出</th><th class="n">7 日复送率</th><th class="n">日均流水</th><th class="n">流水指数</th><th>面板位置</th></tr>
    ${d.gifts.map(g=>`<tr><td><b>${esc(g.name)}</b><div class="mute">${g.gift_id} · ${num(g.price)} 钻 · 上架 ${g.age} 天</div></td><td class="nw">${META.markets[g.market]}</td><td class="nw">${g.tier}</td>
    <td>${["theme","style","scene","fx_level"].map(k=>`<span class="pill">${esc(g.tags[k])}</span>`).join("")}</td><td><span class="pill ${STC(g.status)}">${esc(g.status)}</span></td>
    <td class="n">${pct(g.conv,2)} ${idx(g.conv_idx)}</td><td class="n">${num(g.sps,2)}</td><td class="n">${g.repeat==null?'<span class="mute" title="送礼人数不足 50">样本少</span>':pct(g.repeat)} ${idx(g.repeat_idx)}</td><td class="n">${num(g.daily_rev)}</td><td class="n">${idx(g.rev_idx)}</td><td class="mute">${esc(g.slot||"")}</td></tr>`).join("")}</table></div></div>`;
@@ -136,7 +136,7 @@ function quadSvg(qs){
   const W=1240,H=420,P=44,X=v=>P+(Math.min(Math.max(v,0.3),1.9)-0.3)/1.6*(W-2*P),Y=v=>H-P-(Math.min(Math.max(v,0.3),2.1)-0.3)/1.8*(H-2*P);
   const COL={"入门":"#4dabf7","中档":"#9775fa","高档":"#f783ac","豪华":"#fab005"};
   const lab={"常青款":[1.6,1.95],"尝鲜款":[1.6,0.4],"小众忠实款":[0.45,1.95],"待下架":[0.45,0.4]};
-  return `<div class="card"><h2>四象限（组内按中位数切）</h2><div class="mute">横轴：面板转化率 ÷ 组中位数（吸引力）；纵轴：7 日复送率 ÷ 组中位数（粘性）。每个点 = 一个礼物在一个市场；只画送礼人数 ≥50 的礼物，只给离中心远的点写名字（鼠标悬停看全部）。</div>
+  return `<div class="card"><h2>四象限（组内按中位数切）</h2><div class="mute">横轴：面板转化率 ÷ 组中位数（吸引力）；纵轴：7 日复送率 ÷ 组中位数（粘性）。每个点 = 一个礼物在一个业务场景；只画送礼人数 ≥50 的礼物，只给离中心远的点写名字（鼠标悬停看全部）。</div>
   <svg width="${W}" height="${H}" style="max-width:100%">
    <line x1="${X(1)}" y1="${P/2}" x2="${X(1)}" y2="${H-P}" stroke="#ced4da" stroke-dasharray="4"/><line x1="${P}" y1="${Y(1)}" x2="${W-P/2}" y2="${Y(1)}" stroke="#ced4da" stroke-dasharray="4"/>
    ${Object.entries(lab).map(([k,[x,y]])=>`<text x="${X(x)}" y="${Y(y)}" fill="#adb5bd" font-size="13" text-anchor="middle">${k}</text>`).join("")}
@@ -158,7 +158,7 @@ async function rSug(m){
    ${list.length?list.map(sugCard).join(""):'<div class="card mute">这里没有建议卡。'+(all.length?"":"导入数据后点“立即扫描”。")+'</div>'}`;
   list.filter(s=>s.task_id).forEach(s=>loadTask(s.suggestion_id,s.task_id));
 }
-const PL={theme:"题材",style:"风格",price_tier:"价位档",scene:"场景",fx_level:"特效",markets:"市场",launch_at:"上架时间",parent_name:"参考礼物",holiday:"节日"};
+const PL={theme:"题材",style:"风格",price_tier:"价位档",scene:"场景",fx_level:"特效",markets:"业务场景",launch_at:"上架时间",parent_name:"参考礼物",holiday:"节日"};
 function sugCard(s){
   const p=s.final_params||s.prefill;const id=s.suggestion_id;
   const pre=p?`<div class="flow">提需参数：${Object.keys(PL).filter(k=>p[k]&&(!Array.isArray(p[k])||p[k].length)).map(k=>`<span class="pill ${(p.changed||[]).includes(k)?"warn":""}">${PL[k]}：${esc(k=="markets"?MK(p[k].join(",")):p[k])}</span>`).join("")}${p.price_diamonds?`<span class="pill">沿用原价 ${num(p.price_diamonds)} 钻</span>`:'<span class="pill gray">具体钻石价由运营定</span>'}</div>`:"";
@@ -194,14 +194,14 @@ async function rKpi(m){
    <div><span class="t">已提需给礼物生产 Agent</span><b>${k.submitted}</b></div>
    <div><span class="t">已忽略</span><b>${k.ignored}</b><span class="mute">${Object.entries(k.ignore_reasons).map(([a,b])=>a+" "+b).join("，")||"—"}</span></div></div>
   <div class="card" style="margin-top:16px"><div class="flex"><h2 style="margin:0">上架后效果</h2><button class="btn sm" onclick="simLaunch()">模拟“已提需”的礼物上架后 15 天</button></div>
-   <div class="mute" style="margin-top:6px">效果只看上架后第 ${lo}–${hi} 天的日均流水指数（目标 ≥${T.effect_idx}）。第 1–${k.new_days} 天是新品期，有尝鲜流量，单列出来但<b>不算效果</b>。对照 = 同期同“价位档 × 市场”上架、不是建议触发的新礼物。基准 = 数据截止日前 14 天同组平均。衰退改版另外和原礼物衰退前的日均流水比。上架后数据为模拟。</div>
-   ${k.effect.length?`<table style="margin-top:8px"><tr><th>建议卡</th><th>新礼物</th><th>市场</th><th>价位档</th><th class="n">第 1–${k.new_days} 天指数（新品期，不计）</th><th class="n">第 ${lo}–${hi} 天指数</th><th class="n">同期对照</th><th class="n">对照差</th><th class="n">vs 原礼物衰退前</th></tr>
+   <div class="mute" style="margin-top:6px">效果只看上架后第 ${lo}–${hi} 天的日均流水指数（目标 ≥${T.effect_idx}）。第 1–${k.new_days} 天是新品期，有尝鲜流量，单列出来但<b>不算效果</b>。对照 = 同期同“价位档 × 业务场景”上架、不是建议触发的新礼物。基准 = 数据截止日前 14 天同组平均。衰退改版另外和原礼物衰退前的日均流水比。上架后数据为模拟。</div>
+   ${k.effect.length?`<table style="margin-top:8px"><tr><th>建议卡</th><th>新礼物</th><th>业务场景</th><th>价位档</th><th class="n">第 1–${k.new_days} 天指数（新品期，不计）</th><th class="n">第 ${lo}–${hi} 天指数</th><th class="n">同期对照</th><th class="n">对照差</th><th class="n">vs 原礼物衰退前</th></tr>
    ${k.effect.map(r=>`<tr><td><span class="pill ${TYPEC[r.type]||""}">${esc(r.type)}</span> <span class="mute">${esc(r.suggestion_id)}</span>${r.edited?' <span class="pill warn">运营改过</span>':""}</td><td>${esc(r.name)}<div class="mute">${r.gift_id}</div></td><td>${META.markets[r.market]}</td><td>${r.tier}</td>
    <td class="n mute">${r.new.idx==null?"—":r.new.idx.toFixed(2)}</td><td class="n">${idx(r.eff.idx)} ${r.eff.idx!=null&&r.eff.idx>=T.effect_idx?'<span class="pill ok">达标</span>':r.eff.idx!=null?'<span class="pill bad">未达标</span>':""}<div class="mute">${r.eff.days} 天</div></td>
    <td class="n">${r.control_idx==null?"—":r.control_idx.toFixed(2)}</td><td class="n">${r.eff.idx!=null&&r.control_idx!=null?idx(r.eff.idx/r.control_idx):"—"}</td><td class="n">${r.parent?`${pct(r.parent.ratio,0)}<div class="mute">原 ${num(r.parent.daily_rev)} 钻/天</div>`:"—"}</td></tr>`).join("")}</table>
    ${effChart(k)}`:'<div class="mute" style="margin-top:8px">还没有效果数据：先在“③ 礼物建议”里一键提需，再点上面的模拟按钮。</div>'}
   </div>
-  ${k.control.length?`<div class="card"><h2>同期对照礼物（非建议触发，模拟）</h2><table><tr><th>礼物</th><th>市场</th><th>价位档</th><th>标签</th><th class="n">第 1–${k.new_days} 天指数</th><th class="n">第 ${lo}–${hi} 天指数</th></tr>
+  ${k.control.length?`<div class="card"><h2>同期对照礼物（非建议触发，模拟）</h2><table><tr><th>礼物</th><th>业务场景</th><th>价位档</th><th>标签</th><th class="n">第 1–${k.new_days} 天指数</th><th class="n">第 ${lo}–${hi} 天指数</th></tr>
    ${k.control.map(r=>`<tr><td>${esc(r.name)} <span class="mute">${r.gift_id}</span></td><td>${META.markets[r.market]}</td><td>${r.tier}</td><td>${Object.values(r.tags).map(t=>`<span class="pill">${esc(t)}</span>`).join("")}</td><td class="n mute">${r.new.idx==null?"—":r.new.idx.toFixed(2)}</td><td class="n">${idx(r.eff.idx)}</td></tr>`).join("")}</table></div>`:""}`;
 }
 function effChart(k){

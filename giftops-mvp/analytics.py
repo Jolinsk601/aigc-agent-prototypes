@@ -5,7 +5,7 @@
   人均送出   = Σ送出次数 / Σ送礼人数
   7 日复送率 = Σ7日内再次送出人数 / Σ送礼人数
   日均流水   = Σ流水 / 在架天数
-  都先求和再相除；按“价位档 × 市场”分组算基准；指数 = 实际 / 同组基准。
+  都先求和再相除；按“价位档 × 业务场景”分组算基准；指数 = 实际 / 同组基准。
   活动期（is_event=1）和新品期（上架第 1–6 天）的天数不进基准、不进排行，单独展示。
 """
 import datetime as dt
@@ -28,7 +28,7 @@ def age_on(g, d):
 
 
 def gift_stats(conn, gifts, start, end, include_new=False):
-    """窗口内每个 (礼物, 市场) 的汇总。正常天（非活动、非新品期）进主指标，活动 / 新品期单独计数。"""
+    """窗口内每个 (礼物, 业务场景) 的汇总。正常天（非活动、非新品期）进主指标，活动 / 新品期单独计数。"""
     out = {}
     q = ("SELECT * FROM gift_daily WHERE gift_id IS NOT NULL AND date BETWEEN ? AND ? AND (flag IS NULL OR flag != 'bad')")
     for r in conn.execute(q, (start.isoformat(), end.isoformat())):
@@ -72,7 +72,7 @@ def gift_stats(conn, gifts, start, end, include_new=False):
 
 
 def baselines(stats):
-    """每个 价位档 × 市场 组的基准（组内全部礼物正常天汇总）。"""
+    """每个 价位档 × 业务场景 组的基准（组内全部礼物正常天汇总）。"""
     g = {}
     for s in stats.values():
         if not s["days"]:
@@ -143,7 +143,7 @@ def tag_table(stats, gifts, base, market=None, tier=None, dims=None):
 
 
 def quadrants(stats):
-    """每个 价位档 × 市场 组内按中位数切四象限：横轴面板转化率指数（吸引力），纵轴 7 日复送率指数（粘性）。"""
+    """每个 价位档 × 业务场景 组内按中位数切四象限：横轴面板转化率指数（吸引力），纵轴 7 日复送率指数（粘性）。"""
     groups = {}
     for k, s in stats.items():
         if s["eligible"] and s["repeat_idx"] is not None:

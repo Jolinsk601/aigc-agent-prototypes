@@ -33,7 +33,7 @@ SCENE_SYSTEM = """你是手游买量广告的背景插画师。只输出一段�
 - 根元素 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
 - 画满整个画布的场景背景（天空、建筑、灯光、氛围），不要透明区域
 - 不要画主角物体（主角会另外叠在画面中央），画面中央留出相对干净、偏暗的区域
-- 用渐变、光晕、星光、剪影营造层次；适合中东市场：无宗教符号、无人物、无烟酒赌博
+- 用渐变、光晕、星光、剪影营造层次；面向国内秀场直播和语聊房：无国旗、无宗教符号、无政治符号、无低俗内容、无人物面部、无烟酒赌博
 - 不要出现任何文字、字母、数字、标志；不要引用外部图片、字体或链接；不要 script、foreignObject
 - 总长度不超过 9000 字符"""
 SCENE_SUFFIX = (", full-bleed background scene only, no main subject in the center, darker clean area in the middle, "

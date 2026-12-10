@@ -12,8 +12,8 @@ import uuid
 
 import sim
 from analytics import TH, as_of, asset_stats, baselines, has_mmp, quadrants, tag_table, top_n
-from common import (CFG, DIMS, LANGS, RATIOS, TAXONOMY, LLMError, _lock, all_assets, chat_json, db, llm_available,
-                    next_asset_id, now_iso, valid_tags)
+from common import (CFG, CHANNEL_RATIOS, DIMS, MARKETS, TAXONOMY, LLMError, _lock, all_assets, chat_json, db,
+                     extreme_words, llm_available, next_asset_id, now_iso, valid_tags)
 
 FT = CFG["fatigue"]
 CB = CFG["combo"]
@@ -126,19 +126,19 @@ def rule_combo(conn, assets, stats14, idx_by_mkt):
                 for d in ("background", "color_tone", "hook_type"):
                     b = _best(idx, d, "ctr_idx")
                     tags[d] = b["value"] if b else TAXONOMY[d]["values"][0]
-                # 渠道：该主体在本市场 CTR 指数最高的渠道
+                # 渠道：该主体在本业务场景 CTR 指数最高的渠道
                 ch_rank = {}
                 for aid in s["assets"]:
                     ch_rank.setdefault(assets[aid]["channel"], 0)
                     ch_rank[assets[aid]["channel"]] += stats14[aid]["spend"]
-                channel = max(ch_rank, key=ch_rank.get) if ch_rank else "Snapchat"
+                channel = max(ch_rank, key=ch_rank.get) if ch_rank else next(iter(sim.CHANNEL))
                 out.append({
                     "type": "高潜组合", "actionable": 1, "dedupe": "combo:%s:%s:%s" % (mk, s["value"], c["value"]),
                     "facts": {"market": mk, "subject": _tag_brief(s), "copy": _tag_brief(c),
                               "subject_rank": i + 1, "copy_rank": j + 1, "subjects_ranked": len(subs),
                               "copies_ranked": len(cps), "never_combined": True, "tag_window_days": 14,
-                              "rule": "同市场主体CTR指数前%d名 × 文案CPI指数前%d名，且从未在同一张达标素材上组合" % (ks, kc),
-                              "other_dims_from": "其余三个维度取本市场CTR指数最高的标签"},
+                              "rule": "同业务场景主体CTR指数前%d名 × 文案CPA指数前%d名，且从未在同一张达标素材上组合" % (ks, kc),
+                              "other_dims_from": "其余三个维度取本业务场景CTR指数最高的标签"},
                     "prefill": {"channel": channel, "market": mk, "tags": tags, "parent_asset_id": None, "variants": 3,
                                 "keep": [], "changed": DIMS},
                 })
@@ -163,7 +163,8 @@ def rule_quadrant(assets, quad, idx_by_mkt):
                                               "ctr_median": _r(q["ctr_median"]), "y_median": _r(q["y_median"], 3),
                                               "spend_7d": _r(q["spend"], 2)} for q in lst],
                                   "y_metric": lst[0]["y_metric"],
-                                  "rule": "同组（渠道×市场）CTR 与 %s 都劣于中位数" % lst[0]["y_metric"].upper()},
+                                  "rule": "同组（渠道×业务场景）CTR 与 %s 都劣于中位数" % (
+                                      "首日ROI" if lst[0]["y_metric"] == "roas" else "CPA")},
                         "prefill": None})
             continue
         if qd not in ("标题党/错位", "冷门高价值"):
@@ -199,12 +200,13 @@ def rule_quadrant(assets, quad, idx_by_mkt):
 
 
 # ---------------- 文案（大模型） ----------------
-WRITER_SYSTEM = """你是出海买量素材的投放策略助手。输入是规则引擎已经算好的一张建议卡的事实（JSON）。
+WRITER_SYSTEM = """你是国内秀场直播和语聊房买量素材的投放策略助手。输入是规则引擎已经算好的一张建议卡的事实（JSON）。
 把它写成优化师一眼能看懂的中文建议卡。严格要求：
 1. 只能使用输入里出现的数字，不得自己计算新数字或编造数据；百分比可以把小数换算成百分数（0.153 → 15.3%）。
 2. 不得改动回填参数（prefill），不得建议调用广告后台修改预算或关停计划，只能建议“人工决定”。
-3. 指数含义：CTR指数 1.25 = 比同渠道同市场平均高 25%；CPI 指数越低越好；ROAS 指数越高越好。
-4. prompt 字段写一段英文出图提示词，描述画面主体、背景、色调和开篇钩子的视觉表现，适合中东市场（服饰得体、无宗教符号、无烟酒赌博），并以 "no text, no letters, no logos" 结尾。不适用（如淘汰预警）时为空字符串。
+3. 指数含义：CTR指数 1.25 = 比同渠道同业务场景平均高 25%。CPA（激活成本）越低越好；首日 ROI 越高越好。进房率（秀场）和上麦率（语聊）是进房或上麦人数除以点击。写给人看时不要出现 CPI、ROAS 这两个英文缩写。
+4. 遵守广告法：标题、结论、依据和提示词里不要出现极限词。禁止：最、第一、绝对、100%、顶级、国家级、唯一、首个，以及最高、最大、最佳、极致。允许白名单：最近、最后、最终。
+5. prompt 字段写一段英文出图提示词，描述画面主体、背景、色调和开篇钩子，面向国内秀场直播或语聊房。不要国旗、宗教、政治、低俗、未成年人不当内容，不要烟酒赌博，并以 "no text, no letters, no logos" 结尾。不适用（如淘汰预警）时为空字符串。
 输出 JSON：{"title": "≤24字标题", "summary": "2-3句话的结论和建议", "reasons": ["依据1（引用数字）", "依据2", "..."], "prompt": "..."}"""
 
 
@@ -218,9 +220,10 @@ def _template_text(c):
                 "reasons": [f["rule"]], "prompt": ""}
     if t == "高潜组合":
         return {"title": "试试「%s」×「%s」" % (f["subject"]["value"], f["copy"]["value"]),
-                "summary": "%s市场两者单项都排前列，但从未组合过。" % f["market"], "reasons": [f["rule"]], "prompt": ""}
+                "summary": "%s两者单项都排前列，但从未组合过。" % MARKETS.get(f["market"], f["market"]),
+                "reasons": [f["rule"]], "prompt": ""}
     if t == "淘汰预警":
-        return {"title": "%s 有 %d 张素材落入淘汰区" % (f["market"], len(f["assets"])),
+        return {"title": "%s 有 %d 张素材落入淘汰区" % (MARKETS.get(f["market"], f["market"]), len(f["assets"])),
                 "summary": "CTR 和转化都低于同组中位数，建议人工评估是否停投。", "reasons": [f["rule"]], "prompt": ""}
     return {"title": "%s：%s" % (f["asset_id"], f["quadrant"]), "summary": f["action"], "reasons": [f["rule"]],
             "prompt": ""}
@@ -268,10 +271,29 @@ def check_numbers(text, payload):
     return bad
 
 
+def _writer_payload(obj):
+    """给大模型看的事实：内部键 cpi / roas 换成页面上的叫法，避免建议卡写回旧指标名。"""
+    if isinstance(obj, dict):
+        out = {}
+        for k, v in obj.items():
+            if k == "y_metric":
+                out[k] = {"roas": "首日ROI", "cpi": "CPA"}.get(v, v)
+            elif k == "cpi_idx":
+                out["cpa_idx"] = _writer_payload(v)
+            elif k == "roas_idx":
+                out["roi_idx"] = _writer_payload(v)
+            else:
+                out[k] = _writer_payload(v)
+        return out
+    if isinstance(obj, list):
+        return [_writer_payload(v) for v in obj]
+    return obj
+
+
 def write_card(c):
     if not llm_available():
         return _template_text(c), "模板（无大模型密钥）"
-    payload = {"type": c["type"], "facts": c["facts"], "prefill": c["prefill"]}
+    payload = _writer_payload({"type": c["type"], "facts": c["facts"], "prefill": c["prefill"]})
     msgs = [{"role": "system", "content": WRITER_SYSTEM},
             {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}]
     note = ""
@@ -282,16 +304,27 @@ def write_card(c):
                    "reasons": [str(x) for x in out.get("reasons", [])][:6], "prompt": str(out.get("prompt", ""))}
             if not res["title"] or not res["summary"]:
                 raise LLMError("缺字段")
+            blob = " ".join([res["title"], res["summary"]] + res["reasons"] + [res["prompt"]])
             bad = check_numbers(" ".join([res["title"], res["summary"]] + res["reasons"]), payload)
-            if not bad:
+            banned = extreme_words(blob)
+            if not bad and not banned:
                 return res, "DeepSeek（%ss%s）" % (meta["secs"], note)
-            note = "，第 2 次通过数字核对"
+            bits = []
+            if bad:
+                bits.append("这些数字在输入事实里找不到：%s。请只用输入里的数字重写，数量请数清楚列表长度。" % "、".join(bad))
+            if banned:
+                bits.append("含有广告法极限词：%s。请删掉。单字“最”不要用，最近、最后、最终可以保留。" % "、".join(banned))
+            note = "，第 2 次通过核对"
             msgs = msgs + [{"role": "assistant", "content": json.dumps(out, ensure_ascii=False)},
-                           {"role": "user", "content": "这些数字在输入事实里找不到：%s。请只用输入里的数字重写，"
-                                                       "数量请数清楚列表长度。" % "、".join(bad)}]
+                           {"role": "user", "content": " ".join(bits)}]
         except Exception as e:  # noqa
             return _template_text(c), "模板（大模型失败：%s）" % str(e)[:60]
-    return _template_text(c), "模板（大模型两次都写了事实里没有的数字：%s）" % "、".join(bad[:5])
+    why = []
+    if bad:
+        why.append("数字 " + "、".join(bad[:5]))
+    if banned:
+        why.append("极限词 " + "、".join(banned))
+    return _template_text(c), "模板（大模型两次都没通过：%s）" % "；".join(why)
 
 
 # ---------------- 扫描 ----------------
@@ -305,7 +338,7 @@ def scan():
         assets = all_assets(conn)
         s14 = asset_stats(conn, (end - dt.timedelta(days=13)).isoformat(), end.isoformat())
         b14 = baselines(s14, assets)
-        idx_by_mkt = {mk: _tag_index(tag_table(s14, assets, b14, market=mk), mk) for mk in ("SA", "AE")}
+        idx_by_mkt = {mk: _tag_index(tag_table(s14, assets, b14, market=mk), mk) for mk in MARKETS}
         s7 = asset_stats(conn, (end - dt.timedelta(days=6)).isoformat(), end.isoformat())
         quad = quadrants(s7, assets, has_mmp(conn))
         cards = rule_fatigue(conn, end, assets, b14, idx_by_mkt) + rule_combo(conn, assets, s14, idx_by_mkt) + \
@@ -379,16 +412,16 @@ def workshop_submit(form):
     tags = form.get("tags") or {}
     if not valid_tags(tags):
         raise ValueError("标签必须从词表里选，五个维度都要填")
-    ratios = [r for r in form.get("ratios", []) if r in RATIOS]
-    langs = [l for l in form.get("langs", []) if l in LANGS]
+    ratios = [r for r in form.get("ratios", []) if r in CHANNEL_RATIOS.get(form.get("channel"), [])]
+    langs = ["zh"]
     copies = [c.strip() for c in form.get("copies", []) if c and c.strip()][:3]
-    if not ratios or not langs or not copies:
-        raise ValueError("比例、语言、文案至少各选一个")
-    if len(ratios) * len(langs) * len(copies) > 24:
-        raise ValueError("单张底图最多 24 张成图（比例 × 语言 × 文案）")
+    if not ratios or not copies:
+        raise ValueError("比例和文案至少各选一个，且比例要符合该渠道")
+    if len(ratios) * len(copies) > 24:
+        raise ValueError("单张底图最多 24 张成图（比例 × 文案）")
     channel, market = form.get("channel"), form.get("market")
     if channel not in sim.CHANNEL or market not in sim.MARKET:
-        raise ValueError("渠道或市场不对")
+        raise ValueError("渠道或业务场景不对")
     bases = max(1, min(int(form.get("variants", 1)), 4))
     sid, parent = form.get("suggestion_id") or None, form.get("parent_asset_id") or None
     with _lock:
@@ -412,7 +445,7 @@ def workshop_submit(form):
                 for lang in langs:
                     for ci, copy in enumerate(copies):
                         aid = next_asset_id(conn, day)
-                        _insert(conn, aid, channel, market, ratio, "%s-%s" % (lang, market if lang == "ar" else "US"),
+                        _insert(conn, aid, channel, market, ratio, "zh-CN",
                                 base_id, parent, sid, "AI 建议裂变" if sid else "人工裂变", "出图中", launch,
                                 "文案%d：%s" % (ci + 1, copy), form.get("prompt"), tags)
                         created.append(aid)

@@ -34,11 +34,8 @@
     "dedupe_days": 14
   },
   "holidays": [
-    {"name": "新年跨年", "date": "2026-12-31", "markets": ["SA", "AE"], "last_date": "2025-12-31"},
-    {"name": "斋月", "date": "2027-02-08", "markets": ["SA", "AE"], "last_date": "2026-02-18"},
-    {"name": "情人节", "date": "2027-02-14", "markets": ["AE"], "last_date": "2026-02-14"},
-    {"name": "沙特建国日", "date": "2027-02-22", "markets": ["SA"], "last_date": "2026-02-22"},
-    {"name": "开斋节", "date": "2027-03-10", "markets": ["SA", "AE"], "last_date": "2026-03-20"},
-    {"name": "阿联酋国庆日", "date": "2027-12-02", "markets": ["AE"], "last_date": "2026-12-02"}
+    {"name": "跨年盛典", "date": "2026-12-31", "markets": ["SHOW", "VOICE"], "last_date": "2025-12-31"},
+    {"name": "周年庆", "date": "2027-06-18", "markets": ["SHOW", "VOICE"], "last_date": "2026-06-18"},
+    {"name": "七夕", "date": "2027-08-19", "markets": ["SHOW", "VOICE"], "last_date": "2026-08-19"}
   ]
 }

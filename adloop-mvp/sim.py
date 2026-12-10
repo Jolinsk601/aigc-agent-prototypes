@@ -1,28 +1,34 @@
 """模拟投放效果的隐含模型：只用来造演示数据，归因代码看不到这里的参数。
 
-每个标签对点击率(ctr)、点击到安装(cvr)、单安装首日收入(value)有一个倍数；
+每个标签对点击率(ctr)、点击到激活(cvr)、单激活首日收入(value)有一个倍数；
 素材有随投放天数增加的疲劳衰减。数字都是编的，只为让演示数据有规律可挖。
+消耗单位是元。进房 / 上麦人数按点击的一个比例生成，秀场看进房、语聊看上麦，列是同一个。
 """
 import datetime as dt
-import random
 
-CHANNEL = {  # 基础点击率、千次曝光成本(USD)、点击到安装转化率
-    "Snapchat": {"ctr": 0.0065, "cpm": 3.0, "cvr": 0.20},
-    "TikTok": {"ctr": 0.0100, "cpm": 4.0, "cvr": 0.15},
-    "Meta": {"ctr": 0.0130, "cpm": 6.0, "cvr": 0.12},
+CHANNEL = {  # 基础点击率、千次曝光成本(元)、点击到激活转化率
+    "巨量引擎": {"ctr": 0.012, "cpm": 28.0, "cvr": 0.18},
+    "腾讯广告": {"ctr": 0.010, "cpm": 32.0, "cvr": 0.16},
+    "快手磁力": {"ctr": 0.014, "cpm": 20.0, "cvr": 0.15},
+    "小红书": {"ctr": 0.018, "cpm": 36.0, "cvr": 0.10},
+    "端内活动KV": {"ctr": 0.008, "cpm": 8.0, "cvr": 0.25},
 }
-MARKET = {"SA": {"ctr": 1.0, "cpm": 1.0, "arpi": 0.40}, "AE": {"ctr": 0.92, "cpm": 1.2, "arpi": 0.50}}
+# ctr / cpm 倍数、单激活首日收入(元)、进房或上麦 / 点击
+MARKET = {
+    "SHOW": {"ctr": 1.0, "cpm": 1.0, "arpi": 8.0, "room": 0.42},
+    "VOICE": {"ctr": 0.90, "cpm": 0.85, "arpi": 6.2, "room": 0.28},
+}
 
 EFFECT = {  # (ctr, cvr, value)
-    "subject": {"黄金跑车": (1.15, 1.0, 1.2), "奇幻神兽": (1.32, 1.0, 1.0), "贵族徽章": (0.95, 1.0, 1.25),
-                "语聊麦位": (0.85, 1.15, 0.9), "礼物宝箱": (1.0, 0.95, 1.0)},
-    "background": {"暗夜": (0.86, 1.0, 1.0), "斋月星月宫殿": (1.22, 1.0, 1.05), "沙漠落日": (0.96, 1.0, 1.0),
-                   "派对房间": (1.0, 1.05, 1.0)},
+    "subject": {"主播才艺高光": (1.32, 1.0, 1.0), "PK 冲榜": (1.15, 1.0, 1.2), "同城心动连麦": (0.85, 1.15, 0.9),
+                "贵族进场炫耀": (0.95, 1.0, 1.25), "礼物连击": (1.0, 0.95, 1.0)},
+    "background": {"直播间舞台": (1.05, 1.0, 1.05), "语聊麦位": (0.92, 1.1, 0.95), "霓虹夜景": (1.0, 1.0, 1.0),
+                   "国风仙境": (1.08, 1.0, 1.08)},
     "color_tone": {"暖金": (1.08, 1.0, 1.05), "紫金": (1.0, 1.0, 1.0), "冷蓝": (0.9, 1.0, 0.95)},
     "hook_type": {"视觉反差-低开高走": (1.1, 1.0, 1.1), "真人反应": (1.0, 1.1, 1.0), "特效爆发": (1.3, 0.8, 0.55),
                   "利益直给": (0.9, 1.2, 0.9)},
-    "copy_type": {"特权免费领": (1.04, 1.4, 0.85), "同城语音派对": (1.0, 1.0, 1.1), "限时开斋节礼包": (1.05, 1.05, 1.2),
-                  "结识新朋友": (0.95, 1.0, 0.9)},
+    "copy_type": {"特权免费领": (1.04, 1.4, 0.85), "进房看才艺": (1.0, 1.0, 1.1), "上麦交友": (0.95, 1.0, 0.9),
+                  "冲榜助力": (1.05, 1.05, 1.2)},
 }
 
 
@@ -58,43 +64,42 @@ def daily_rows(asset, start, end, rng, budget, special=None, noise=None, shrink=
         age = (d - launch).days
         f = fatigue(age, special)
         ctr = ch["ctr"] * mk["ctr"] * cq * noise * f * rng.lognormvariate(0, 0.05)
-        # 平台按效果分配预算：点击率越高、衰减越少，花得越多
         spend = budget * (cq * noise * f) ** 1.6 * rng.lognormvariate(0, 0.12)
         imp = int(spend / (ch["cpm"] * mk["cpm"]) * 1000)
         clicks = int(round(imp * ctr))
         inst = int(round(clicks * ch["cvr"] * vq * rng.lognormvariate(0, 0.1)))
+        room = int(round(clicks * mk["room"] * rng.uniform(0.9, 1.1)))
         mmp_inst = int(round(inst * rng.uniform(0.82, 0.92)))
         rev = round(mmp_inst * mk["arpi"] * valq * rng.lognormvariate(0, 0.15), 2)
         d1 = int(round(mmp_inst * 0.3 * rng.uniform(0.85, 1.15)))
         out.append({"date": d.isoformat(), "impressions": imp, "clicks": clicks, "spend": round(spend, 2),
-                    "installs": inst, "mmp_installs": mmp_inst, "revenue_d0": rev, "d1": d1})
+                    "installs": inst, "room": room, "mmp_installs": mmp_inst, "revenue_d0": rev, "d1": d1})
         d += dt.timedelta(days=1)
     return out
 
 
-# ---------- 各渠道报表格式（模拟，列名参照各平台常见导出，不保证与真实导出完全一致） ----------
 def ad_name(asset):
-    aid, r, lang = asset["asset_id"], asset["aspect_ratio"].replace(":", "x"), asset["language"][:2].upper()
-    if asset["channel"] == "Snapchat":
-        return "[%s]_Snap_%s_%s" % (aid, r, lang)
-    if asset["channel"] == "TikTok":
-        return "%s_TT_%s_%s_party" % (asset["market"], aid, lang)
-    return "Meta | %s | %s | %s" % (asset["market"], aid, r)
+    aid, r = asset["asset_id"], asset["aspect_ratio"].replace(":", "x")
+    ch = asset["channel"]
+    if ch == "巨量引擎":
+        return "[%s]_巨量_%s" % (aid, r)
+    if ch == "腾讯广告":
+        return "%s_腾讯_%s_%s" % (asset["market"], aid, r)
+    if ch == "快手磁力":
+        return "%s_磁力_%s" % (aid, r)
+    if ch == "小红书":
+        return "小红书 | %s | %s | %s" % (asset["market"], aid, r)
+    return "端内KV | %s | %s" % (aid, r)
 
 
-FORMATS = {
-    "Snapchat": ["Day", "Ad Name", "Paid Impressions", "Swipe Ups", "Amount Spent (USD)", "Installs"],
-    "TikTok": ["By Day", "Ad name", "Impression", "Clicks (Destination)", "Cost (USD)", "App Install"],
-    "Meta": ["Reporting starts", "Ad name", "Impressions", "Link clicks", "Amount spent (USD)", "Mobile app installs"],
-}
-MMP_HEADER = ["Date", "Media Source", "Ad", "Installs", "Revenue D0 (USD)", "D1 Retained Users"]
-MEDIA_SOURCE = {"Snapchat": "snapchat_int", "TikTok": "bytedanceglobal_int", "Meta": "Facebook Ads"}
+_CN = ["日期", "广告名称", "曝光", "点击", "消耗", "激活", "进房上麦人数"]
+FORMATS = {c: list(_CN) for c in CHANNEL}
+MMP_HEADER = ["日期", "媒体", "广告名称", "激活", "首日收入", "次日留存人数"]
+MEDIA_SOURCE = {c: c for c in CHANNEL}
 
 
 def platform_row(channel, date, name, r):
-    if channel == "TikTok":
-        date = date.replace("-", "/")
-    return [date, name, r["impressions"], r["clicks"], "%.2f" % r["spend"], r["installs"]]
+    return [date, name, r["impressions"], r["clicks"], "%.2f" % r["spend"], r["installs"], r["room"]]
 
 
 def mmp_row(channel, date, name, r):

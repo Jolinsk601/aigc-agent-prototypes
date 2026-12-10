@@ -24,8 +24,8 @@ PUBLIC_GIFT_AGENT_URL = os.environ.get("PUBLIC_GIFT_AGENT_URL", GIFT_AGENT_URL).
 PUBLIC_GIFTOPS_URL = os.environ.get("PUBLIC_GIFTOPS_URL", GIFTOPS_URL).rstrip("/")
 PUBLIC_ADLOOP_URL = os.environ.get("PUBLIC_ADLOOP_URL", ADLOOP_URL).rstrip("/")
 
-MARKETS = {"SA": "沙特", "AE": "阿联酋"}
-MARKET_ALIAS = {"SA": "SA", "AE": "AE", "沙特": "SA", "阿联酋": "AE"}
+MARKETS = {"SHOW": "秀场直播", "VOICE": "语聊房"}
+MARKET_ALIAS = {"SHOW": "SHOW", "VOICE": "VOICE", "秀场直播": "SHOW", "语聊房": "VOICE"}
 WAIT = {
     "pick": "待选稿",
     "review": "待复审",

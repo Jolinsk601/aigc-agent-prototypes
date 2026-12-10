@@ -10,25 +10,30 @@ from common import ASSET_ID_RE, db, now_iso, _lock
 
 # 列名别名表：标准字段 → 各平台可能的列名（小写比较）
 ALIASES = {
-    "date": ["day", "date", "by day", "reporting starts", "stat_time_day", "日期"],
-    "ad_name": ["ad name", "ad", "ad_name", "广告名称"],
-    "impressions": ["paid impressions", "impressions", "impression", "展示数"],
-    "clicks": ["swipe ups", "link clicks", "clicks (destination)", "clicks", "点击数"],
-    "spend": ["amount spent (usd)", "amount spent", "cost (usd)", "cost", "spend", "消耗"],
-    "installs": ["installs", "app install", "mobile app installs", "安装"],
+    "date": ["day", "date", "by day", "reporting starts", "stat_time_day", "日期", "统计日期"],
+    "ad_name": ["ad name", "ad", "ad_name", "广告名称", "广告名"],
+    "impressions": ["paid impressions", "impressions", "impression", "展示数", "曝光", "曝光数", "展示"],
+    "clicks": ["swipe ups", "link clicks", "clicks (destination)", "clicks", "点击数", "点击"],
+    "spend": ["amount spent (usd)", "amount spent", "cost (usd)", "cost", "spend", "消耗", "花费", "消耗金额"],
+    "installs": ["installs", "app install", "mobile app installs", "安装", "激活", "激活数"],
     "video_3s": ["2 second video views", "3-second video views", "video views at 3s", "3秒播放"],
+    "room_enters": ["进房上麦人数", "进房人数", "上麦人数", "进房", "上麦"],
     # MMP
-    "media_source": ["media source", "media_source", "network"],
-    "revenue_d0": ["revenue d0 (usd)", "revenue_d0", "day 0 revenue"],
-    "d1_retained": ["d1 retained users", "retained_d1", "day 1 retained"],
+    "media_source": ["media source", "media_source", "network", "媒体", "媒体来源"],
+    "revenue_d0": ["revenue d0 (usd)", "revenue_d0", "day 0 revenue", "首日收入", "首日回收"],
+    "d1_retained": ["d1 retained users", "retained_d1", "day 1 retained", "次日留存人数", "次日留存"],
 }
 CHANNEL_HINTS = {
-    "Snapchat": ["swipe ups", "paid impressions", "snapchat"],
-    "TikTok": ["clicks (destination)", "by day", "bytedance", "tiktok"],
-    "Meta": ["reporting starts", "link clicks", "facebook", "meta"],
+    "巨量引擎": ["巨量", "oceanengine", "ocean"],
+    "腾讯广告": ["腾讯", "广点通"],
+    "快手磁力": ["快手", "磁力"],
+    "小红书": ["小红书", "redbook"],
+    "端内活动KV": ["端内", "活动kv"],
 }
-MEDIA_TO_CHANNEL = {"snapchat": "Snapchat", "bytedance": "TikTok", "tiktok": "TikTok", "facebook": "Meta",
-                    "meta": "Meta", "instagram": "Meta"}
+MEDIA_TO_CHANNEL = {
+    "巨量": "巨量引擎", "腾讯": "腾讯广告", "广点通": "腾讯广告", "快手": "快手磁力", "磁力": "快手磁力",
+    "小红书": "小红书", "端内": "端内活动KV",
+}
 
 
 def _num(v, cast=float):
@@ -93,6 +98,7 @@ def run_import(file_name, raw_bytes):
                     imp, clk = _num(g("impressions"), int), _num(g("clicks"), int)
                     spend, inst = _num(g("spend")), _num(g("installs"), int)
                     v3 = _num(g("video_3s"), int) if "video_3s" in mapping else None
+                    room = _num(g("room_enters"), int) if "room_enters" in mapping else None
                     err = None
                     if d > today:
                         err = "日期在未来"
@@ -134,8 +140,8 @@ def run_import(file_name, raw_bytes):
                     u = unmatched_names.setdefault(name, {"ad_name": name, "channel": ch, "spend": 0.0,
                                                            "found_id": m.group(0) if m else None})
                     u["spend"] += spend
-                conn.execute("INSERT OR REPLACE INTO ad_perf VALUES(?,?,?,?,?,?,?,?,?,?)",
-                             (d.isoformat(), ch, name, aid, imp, clk, spend, inst, v3, import_id))
+                conn.execute("INSERT OR REPLACE INTO ad_perf VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                             (d.isoformat(), ch, name, aid, imp, clk, spend, inst, v3, room, import_id))
             else:
                 if not aid:
                     unmatched += 1

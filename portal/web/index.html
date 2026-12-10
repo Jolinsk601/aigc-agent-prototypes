@@ -152,9 +152,9 @@ async function renderLibrary(){
   try{ data=await api("/api/library"+(q.toString()?"?"+q:"")); }
   catch(e){ view.innerHTML=`<div class="lib"><p class="warn">${esc(e.message)}</p></div>`; return; }
   const kinds=["","礼物","营销"];
-  const markets=["","SA","AE"];
+  const markets=["","SHOW","VOICE"];
   const statuses=data.statuses||[];
-  const marketLabel=m=>m===""?"全部市场":(m==="SA"?"沙特":"阿联酋");
+  const marketLabel=m=>m===""?"全部业务场景":(m==="SHOW"?"秀场直播":"语聊房");
   const rows=data.items.map(x=>`<tr>
     <td>${x.thumb?`<img class="thumb" alt="" src="${esc(x.thumb)}">`:`<div class="ph ${x.kind==="礼物"?"g":"m"}">${x.kind==="礼物"?"礼":"营"}</div>`}</td>
     <td>${esc(x.id)}</td>
@@ -173,13 +173,13 @@ async function renderLibrary(){
       ${warn}
       <div class="filters">
         <label>类型 <select id="f-kind">${kinds.map(v=>`<option value="${v}" ${v===FILTER.kind?"selected":""}>${v||"全部"}</option>`).join("")}</select></label>
-        <label>市场 <select id="f-market">${markets.map(v=>`<option value="${v}" ${v===FILTER.market?"selected":""}>${marketLabel(v)}</option>`).join("")}</select></label>
+        <label>业务场景 <select id="f-market">${markets.map(v=>`<option value="${v}" ${v===FILTER.market?"selected":""}>${marketLabel(v)}</option>`).join("")}</select></label>
         <label>状态 <select id="f-status"><option value="" ${FILTER.status?"":"selected"}>全部状态</option>${statuses.map(v=>`<option value="${esc(v)}" ${v===FILTER.status?"selected":""}>${esc(v)}</option>`).join("")}</select></label>
       </div>
     </div>
     <div class="card" style="padding:0;overflow:auto;max-height:calc(100vh - 280px)">
       <table>
-        <tr><th></th><th>编号</th><th>类型</th><th>名称</th><th>市场</th><th>状态</th><th>来源建议卡</th></tr>
+        <tr><th></th><th>编号</th><th>类型</th><th>名称</th><th>业务场景</th><th>状态</th><th>来源建议卡</th></tr>
         ${rows || `<tr><td colspan="7" class="meta" style="padding:16px">这个筛选下没有素材。</td></tr>`}
       </table>
     </div>

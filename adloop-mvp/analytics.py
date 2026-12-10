@@ -1,10 +1,11 @@
-"""归因计算（PRD 3.3）：样本门槛、渠道×市场分组基准、标签指数、四象限。
+"""归因计算：样本门槛、渠道×业务场景分组基准、标签指数、四象限。
 
 指数口径：指数 = 实际值 / 期望值，期望值按该标签素材所在分组的基准算。
-  CTR 指数  = Σ点击 / Σ(曝光 × 所在组基准CTR)
-  CPI 指数  = Σ消耗 / Σ(安装 × 所在组基准CPI)        （越低越好）
-  ROAS 指数 = Σ首日收入 / Σ(消耗 × 所在组基准ROAS)
-这样不同渠道、市场的素材可以放在一起比，不会被渠道占比带偏。
+  CTR 指数      = Σ点击 / Σ(曝光 × 所在组基准CTR)
+  CPA 指数      = Σ消耗 / Σ(激活 × 所在组基准CPA)        （越低越好，字段名仍是 cpi）
+  首日 ROI 指数 = Σ首日收入 / Σ(消耗 × 所在组基准首日ROI) （字段名仍是 roas）
+  进房率/上麦率 = Σ进房或上麦 / Σ点击。秀场直播看进房，语聊房看上麦，算法相同。
+这样不同渠道、场景的素材可以放在一起比，不会被渠道占比带偏。
 """
 import datetime as dt
 import math
@@ -28,19 +29,21 @@ def asset_stats(conn, start, end):
     """窗口内每张素材的汇总（只含已匹配 Asset_ID 的行）。"""
     out = {}
     for r in conn.execute(
-            "SELECT asset_id, SUM(impressions) imp, SUM(clicks) clk, SUM(spend) spend, SUM(installs) inst "
-            "FROM ad_perf WHERE asset_id IS NOT NULL AND date BETWEEN ? AND ? GROUP BY asset_id", (start, end)):
+            "SELECT asset_id, SUM(impressions) imp, SUM(clicks) clk, SUM(spend) spend, SUM(installs) inst, "
+            "SUM(room_enters) room FROM ad_perf WHERE asset_id IS NOT NULL AND date BETWEEN ? AND ? "
+            "GROUP BY asset_id", (start, end)):
         out[r["asset_id"]] = {"imp": r["imp"] or 0, "clk": r["clk"] or 0, "spend": r["spend"] or 0.0,
-                              "inst": r["inst"] or 0, "mmp_inst": 0, "rev": 0.0, "d1": 0}
+                              "inst": r["inst"] or 0, "room": r["room"] or 0, "mmp_inst": 0, "rev": 0.0, "d1": 0}
     for r in conn.execute(
             "SELECT asset_id, SUM(installs) i, SUM(revenue_d0) rev, SUM(d1_retained) d1 FROM mmp_perf "
             "WHERE asset_id IS NOT NULL AND date BETWEEN ? AND ? GROUP BY asset_id", (start, end)):
-        s = out.setdefault(r["asset_id"], {"imp": 0, "clk": 0, "spend": 0.0, "inst": 0})
+        s = out.setdefault(r["asset_id"], {"imp": 0, "clk": 0, "spend": 0.0, "inst": 0, "room": 0})
         s.update({"mmp_inst": r["i"] or 0, "rev": r["rev"] or 0.0, "d1": r["d1"] or 0})
     for s in out.values():
         s["ctr"] = s["clk"] / s["imp"] if s["imp"] else None
         s["cpi"] = s["spend"] / s["inst"] if s["inst"] else None
         s["roas"] = s["rev"] / s["spend"] if s["spend"] and s.get("mmp_inst", 0) >= TH["roas_min_installs"] else None
+        s["room_rate"] = s.get("room", 0) / s["clk"] if s["clk"] and s.get("room") else None
         s["d1_rate"] = s["d1"] / s["mmp_inst"] if s.get("mmp_inst") else None
         s["eligible"] = s["imp"] >= TH["asset_min_impressions"] and s["spend"] >= TH["asset_min_spend"]
     return out
@@ -51,21 +54,23 @@ def has_mmp(conn):
 
 
 def baselines(stats, assets):
-    """每个 渠道×市场 组的基准（组内全部已匹配素材汇总）。"""
+    """每个 渠道×业务场景 组的基准（组内全部已匹配素材汇总）。"""
     g = {}
     for aid, s in stats.items():
         a = assets.get(aid)
         if not a:
             continue
         k = (a["channel"], a["market"])
-        b = g.setdefault(k, {"imp": 0, "clk": 0, "spend": 0.0, "inst": 0, "rev": 0.0, "mmp_inst": 0, "n": 0})
-        for f in ("imp", "clk", "spend", "inst", "rev", "mmp_inst"):
+        b = g.setdefault(k, {"imp": 0, "clk": 0, "spend": 0.0, "inst": 0, "rev": 0.0, "mmp_inst": 0,
+                             "room": 0, "n": 0})
+        for f in ("imp", "clk", "spend", "inst", "rev", "mmp_inst", "room"):
             b[f] += s.get(f, 0)
         b["n"] += 1
     for b in g.values():
         b["ctr"] = b["clk"] / b["imp"] if b["imp"] else None
         b["cpi"] = b["spend"] / b["inst"] if b["inst"] else None
         b["roas"] = b["rev"] / b["spend"] if b["spend"] and b["mmp_inst"] else None
+        b["room_rate"] = b["room"] / b["clk"] if b["clk"] and b["room"] else None
     return g
 
 
@@ -108,7 +113,7 @@ def tag_table(stats, assets, base, market=None, channel=None):
 
 
 def quadrants(stats, assets, use_roas):
-    """每组内按中位数切四象限。没有 ROAS 数据时纵轴用 CPI（低为好）。"""
+    """每组内按中位数切四象限。有 MMP 时纵轴用首日 ROI（高为好），否则用 CPA（低为好）。"""
     groups = {}
     for aid, s in stats.items():
         a = assets.get(aid)
@@ -158,8 +163,10 @@ def dashboard(days=7, market=None, channel=None):
         return {
             "as_of": end.isoformat(), "window": [start, end_s], "days": days, "use_roas": use_roas,
             "thresholds": TH,
-            "baselines": [{"channel": k[0], "market": k[1], **{f: v[f] for f in ("ctr", "cpi", "roas", "n", "spend")}}
-                          for k, v in sorted(base.items())],
+            "baselines": [{"channel": k[0], "market": k[1],
+                           **{f: v[f] for f in ("ctr", "cpi", "roas", "room_rate", "n", "spend")}}
+                          for k, v in sorted(base.items())
+                          if (not market or k[1] == market) and (not channel or k[0] == channel)],
             "tags": tags, "quadrants": quad,
             "watching": [{"asset_id": a, **{f: stats[a][f] for f in ("imp", "spend")}} for a in watching],
             "taxonomy": TAXONOMY,

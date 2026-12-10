@@ -10,7 +10,8 @@ import analytics
 import creative
 import importer
 import strategy
-from common import CFG, DIMS, LANGS, MARKETS, RATIOS, ROOT, SAMPLES, TAXONOMY, all_assets, db, init_db, llm_available
+from common import (CFG, CHANNEL_RATIOS, DIMS, LANGS, MARKETS, RATIOS, ROOT, SAMPLES, TAXONOMY, all_assets, db,
+                     init_db, llm_available)
 
 WEB = os.path.join(ROOT, "web")
 
@@ -117,6 +118,7 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/meta":
                 return self._send(200, {"taxonomy": TAXONOMY, "dims": DIMS, "ratios": RATIOS, "langs": LANGS,
                                         "markets": MARKETS, "channels": list(strategy.sim.CHANNEL),
+                                        "channel_ratios": CHANNEL_RATIOS,
                                         "samples": sorted(os.listdir(SAMPLES)) if os.path.isdir(SAMPLES) else [],
                                         "llm": llm_available(), "cfg": {k: CFG[k] for k in
                                                                          ("thresholds", "fatigue", "combo",

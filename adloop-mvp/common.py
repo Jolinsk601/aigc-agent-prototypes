@@ -23,18 +23,44 @@ if os.path.exists(_local):
 
 # ---------- 固定标签词表（PRD 3.1：只能下拉选择） ----------
 TAXONOMY = {
-    "subject": {"label": "主体元素", "values": ["黄金跑车", "奇幻神兽", "贵族徽章", "语聊麦位", "礼物宝箱"]},
-    "background": {"label": "背景氛围", "values": ["暗夜", "斋月星月宫殿", "沙漠落日", "派对房间"]},
+    "subject": {"label": "主体元素", "values": ["主播才艺高光", "PK 冲榜", "同城心动连麦", "贵族进场炫耀", "礼物连击"]},
+    "background": {"label": "背景氛围", "values": ["直播间舞台", "语聊麦位", "霓虹夜景", "国风仙境"]},
     "color_tone": {"label": "视觉色调", "values": ["暖金", "紫金", "冷蓝"]},
     "hook_type": {"label": "开篇钩子", "values": ["视觉反差-低开高走", "真人反应", "特效爆发", "利益直给"]},
-    "copy_type": {"label": "文案类型", "values": ["特权免费领", "同城语音派对", "限时开斋节礼包", "结识新朋友"]},
+    "copy_type": {"label": "文案类型", "values": ["特权免费领", "进房看才艺", "上麦交友", "冲榜助力"]},
 }
 DIMS = list(TAXONOMY.keys())
-CHANNELS = ["Snapchat", "TikTok", "Meta"]
-MARKETS = {"SA": "沙特", "AE": "阿联酋"}
-RATIOS = ["9:16", "1:1", "4:5", "16:9"]
-LANGS = {"ar": "阿语", "en": "英语", "tr": "土耳其语"}
+CHANNELS = ["巨量引擎", "腾讯广告", "快手磁力", "小红书", "端内活动KV"]
+# 每个渠道允许的比例。巨量/快手 9:16，腾讯再加 1:1，小红书 3:4 或 4:5，端内活动 KV 16:9。
+CHANNEL_RATIOS = {
+    "巨量引擎": ["9:16"],
+    "腾讯广告": ["9:16", "1:1"],
+    "快手磁力": ["9:16"],
+    "小红书": ["3:4", "4:5"],
+    "端内活动KV": ["16:9"],
+}
+# 列名仍叫 market。SHOW 秀场直播，VOICE 语聊房。
+MARKETS = {"SHOW": "秀场直播", "VOICE": "语聊房"}
+RATIOS = ["9:16", "1:1", "3:4", "4:5", "16:9"]
+LANGS = {"zh": "中文"}
 ASSET_ID_RE = re.compile(r"(MKT|GIFT)_\d{8}_\d{4}")
+
+# 广告法极限词。单字“最”只拦不在白名单里的用法，避免误伤“最近 / 最后 / 最终”。
+_EXTREME = ["100%", "国家级", "第一", "绝对", "顶级", "唯一", "首个", "最高", "最低", "最大", "最小", "最佳", "最优", "极致"]
+_ZUI_OK = ("最近", "最后", "最终")
+
+
+def extreme_words(text):
+    """返回文案里的极限词。白名单：最近、最后、最终。最爱、最强仍拦截。"""
+    if not text:
+        return []
+    hits = [p for p in _EXTREME if p in text]
+    masked = text
+    for w in _ZUI_OK:
+        masked = masked.replace(w, "\x00" * len(w))
+    if "最" in masked:
+        hits.append("最")
+    return hits
 
 
 def valid_tags(tags):
@@ -57,7 +83,7 @@ CREATE TABLE IF NOT EXISTS asset_tag_versions(
   PRIMARY KEY(asset_id, version));
 CREATE TABLE IF NOT EXISTS ad_perf(
   date TEXT, channel TEXT, ad_name TEXT, asset_id TEXT, impressions INTEGER, clicks INTEGER,
-  spend REAL, installs INTEGER, video_3s INTEGER, import_id TEXT,
+  spend REAL, installs INTEGER, video_3s INTEGER, room_enters INTEGER, import_id TEXT,
   PRIMARY KEY(date, channel, ad_name));
 CREATE TABLE IF NOT EXISTS mmp_perf(
   date TEXT, channel TEXT, ad_name TEXT, asset_id TEXT, installs INTEGER, revenue_d0 REAL,

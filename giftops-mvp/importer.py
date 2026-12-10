@@ -1,6 +1,6 @@
 """礼物日报导入（PRD 模块四 4.1）：列名映射 → 匹配 GIFT_ 编号 → 校验 → 覆盖写入。
 
-只接按“日期 × 礼物 × 市场”聚合的数据；表头里出现用户 ID、主播 ID 这类明细列会直接拒绝。
+只接按“日期 × 礼物 × 业务场景”聚合的数据；表头里出现用户 ID、主播 ID 这类明细列会直接拒绝。
 """
 import csv
 import datetime as dt
@@ -8,12 +8,12 @@ import io
 import json
 import uuid
 
-from common import GIFT_ID_RE, MARKETS, _lock, db, now_iso
+from common import GIFT_ID_RE, MARKET_ALIAS, _lock, db, now_iso
 
 ALIASES = {
     "date": ["date", "day", "日期"],
     "gift_id": ["gift_id", "gift id", "礼物id", "礼物 id", "礼物编号"],
-    "market": ["market", "country", "市场", "国家"],
+    "market": ["market", "scene", "业务场景", "场景", "市场"],
     "panel_uv": ["panel_uv", "panel uv", "面板曝光人数", "面板曝光"],
     "senders": ["senders", "sender_uv", "送礼人数"],
     "send_count": ["send_count", "sends", "送出次数"],
@@ -42,7 +42,7 @@ def parse(raw_bytes):
     low = [h.lower() for h in header]
     priv = [header[i] for i, h in enumerate(low) if h.replace(" ", "") in PRIVATE_COLS]
     if priv:
-        raise ValueError("报表里有用户级明细列（%s）。礼物策略只接聚合数据，请导出按“日期×礼物×市场”汇总的日报" % "、".join(priv))
+        raise ValueError("报表里有用户级明细列（%s）。礼物策略只接聚合数据，请导出按“日期×礼物×业务场景”汇总的日报" % "、".join(priv))
     mapping = {}
     for field, names in ALIASES.items():
         for i, h in enumerate(low):
@@ -73,7 +73,8 @@ def run_import(file_name, raw_bytes):
             try:
                 d = dt.date.fromisoformat(g("date").strip().replace("/", "-")[:10])
                 raw_id = g("gift_id").strip()
-                mk = g("market").strip().upper()
+                raw_mk = g("market").strip()
+                mk = MARKET_ALIAS.get(raw_mk) or MARKET_ALIAS.get(raw_mk.upper())
                 uv, snd, cnt, dia = _num(g("panel_uv")), _num(g("senders")), _num(g("send_count")), _num(g("diamonds"))
                 rep = _num(g("repeat_senders_7d")) if "repeat_senders_7d" in mapping else None
                 slot = g("panel_slot").strip() or None
@@ -86,8 +87,8 @@ def run_import(file_name, raw_bytes):
             err = None
             if d > today:
                 err = "日期在未来"
-            elif mk not in MARKETS:
-                err = "认不出市场“%s”" % mk
+            elif not mk:
+                err = "认不出业务场景“%s”" % raw_mk
             elif min(uv, snd, cnt, dia) < 0:
                 err = "出现负数"
             elif snd > uv:
@@ -129,7 +130,7 @@ def run_import(file_name, raw_bytes):
                          (d.isoformat(), raw_id, mk, gid, uv, snd, cnt, dia, rep, slot, ev, flag, import_id))
             ok += 1
         if dup:
-            problems.insert(0, "有 %d 行与文件内其他行重复（同日期+礼物+市场），以最后一行为准，不累加" % dup)
+            problems.insert(0, "有 %d 行与文件内其他行重复（同日期+礼物+业务场景），以最后一行为准，不累加" % dup)
         ulist = sorted(unmatched_ids.values(), key=lambda x: -x["diamonds"])
         for u in ulist:
             u["share"] = u["diamonds"] / total if total else None

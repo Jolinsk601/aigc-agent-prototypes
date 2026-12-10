@@ -33,14 +33,16 @@ if os.environ.get("GIFT_AGENT_URL"):
 
 # ---------- 礼物标签固定词表（PRD 模块一 3.） ----------
 TAXONOMY = {
-    "theme": {"label": "题材", "values": ["奢华载具", "神兽萌宠", "浪漫告白", "节日限定", "宫廷珠宝", "美食饮品", "地标建筑"]},
-    "style": {"label": "风格", "values": ["Q 版卡通", "写实奢华", "阿拉伯宫廷", "国潮", "梦幻星光"]},
+    "theme": {"label": "题材", "values": ["豪车座驾", "国风仙侠", "心动告白", "节日限定", "赛博机甲", "舞台应援", "城市地标"]},
+    "style": {"label": "风格", "values": ["Q 版卡通", "写实奢华", "新中式", "国潮", "梦幻星光"]},
     "scene": {"label": "适用场景", "values": ["打招呼", "告白", "PK 助力", "生日", "节日", "进场炫耀"]},
     "fx_level": {"label": "特效等级", "values": ["静态", "小动效", "全屏特效"]},
 }
 RANK_DIMS = list(TAXONOMY.keys())          # 进标签排行的维度；价位档是分组维度，不进排行
 TIERS = [t["name"] for t in CFG["price_tiers"]]
-MARKETS = {"SA": "沙特", "AE": "阿联酋"}
+# 列名仍叫 market，取值是业务场景。SHOW 秀场直播，VOICE 语聊房。
+MARKETS = {"SHOW": "秀场直播", "VOICE": "语聊房"}
+MARKET_ALIAS = {"SHOW": "SHOW", "VOICE": "VOICE", "秀场直播": "SHOW", "语聊房": "VOICE"}
 GIFT_ID_RE = re.compile(r"GIFT_\d{8}_\d{4}")
 
 
